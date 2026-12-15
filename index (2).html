@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ledger Analytics · Audit Dashboard</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+/* ============ THEME ============ */
+:root {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --surface-1: #ffffff;
+  --surface-2: #f8f9fb;
+  --border: #e4e7ec;
+  --text-primary: #191919;
+  --text-secondary: #5f6673;
+  --text-muted: #8a909c;
+  --accent: #1b64be;
+  --accent-soft: #e8f1fc;
+  --on-accent: #ffffff;
+  --sidebar: #0f1b2d;
+  --sidebar-text: #aab4c3;
+  --sidebar-active: #ffffff;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --neg: #ec4647;
+  --grid: #eef0f3;
+  --good: #0aac23;
+  --good-text: #006c10;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --bg: #111111; --surface-1: #191919; --surface-2: #202020; --border: #2e2e2e;
+    --text-primary: #efefef; --text-secondary: #a3a3a3; --text-muted: #7c7c7c;
+    --accent: #6aabf1; --accent-soft: #1c2a3d; --sidebar: #0b0b0b; --on-accent: #0b0b0b;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --neg: #eb6263;
+    --grid: #262626; --good-text: #3fcf55;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111111; --surface-1: #191919; --surface-2: #202020; --border: #2e2e2e;
+  --text-primary: #efefef; --text-secondary: #a3a3a3; --text-muted: #7c7c7c;
+  --accent: #6aabf1; --accent-soft: #1c2a3d; --sidebar: #0b0b0b; --on-accent: #0b0b0b;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --neg: #eb6263;
+  --grid: #262626; --good-text: #3fcf55;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--text-primary); font-size: 14px; }
+.mono, .num { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+button { font: inherit; cursor: pointer; }
+input, select { font: inherit; color: inherit; }
+
+/* ============ LAYOUT ============ */
+.app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+.sidebar { background: var(--sidebar); color: var(--sidebar-text); padding: 20px 14px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
+.brand { color: #fff; font-weight: 700; font-size: 16px; padding: 4px 10px 22px; display: flex; gap: 10px; align-items: center; }
+.brand .logo { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg,#257de0,#00b894); display: grid; place-items: center; font-size: 15px; }
+.brand small { display: block; font-weight: 400; font-size: 11px; color: var(--sidebar-text); }
+.nav button { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; color: var(--sidebar-text); padding: 10px 12px; border-radius: 8px; text-align: left; font-size: 13.5px; margin-bottom: 2px; }
+.nav button:hover { background: rgba(255,255,255,.06); color: #fff; }
+.nav button.active { background: rgba(255,255,255,.1); color: var(--sidebar-active); font-weight: 600; }
+.nav .ico { width: 18px; text-align: center; opacity: .9; }
+.nav .badge { margin-left: auto; background: var(--critical); color: #fff; border-radius: 10px; font-size: 11px; padding: 1px 7px; font-weight: 600; }
+.sidebar-foot { margin-top: auto; font-size: 11.5px; padding: 10px; line-height: 1.5; border-top: 1px solid rgba(255,255,255,.08); }
+.sidebar-foot b { color: #fff; font-weight: 500; }
+
+.main { padding: 22px 28px 40px; min-width: 0; }
+.topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.topbar h1 { font-size: 21px; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+.topbar .sub { color: var(--text-secondary); font-size: 13px; margin-top: 2px; }
+.topbar .spacer { flex: 1; }
+.btn { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; box-shadow: var(--shadow); }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn.small { padding: 5px 10px; font-size: 12px; box-shadow: none; }
+
+/* ============ FILTER ROW ============ */
+.filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 18px; box-shadow: var(--shadow); }
+.filters label { font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+.filters input, .filters select, .field { border: 1px solid var(--border); background: var(--surface-2); border-radius: 7px; padding: 6px 9px; font-size: 13px; }
+.filters .count { margin-left: auto; font-size: 12px; color: var(--text-secondary); }
+
+/* ============ CARDS ============ */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.kpi { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
+.kpi .label { font-size: 12px; color: var(--text-secondary); font-weight: 500; }
+.kpi .value { font-size: 23px; font-weight: 700; margin-top: 6px; letter-spacing: -.02em; }
+.kpi .foot { font-size: 11.5px; color: var(--text-muted); margin-top: 3px; }
+.kpi.alert .value { color: var(--critical); }
+.kpi.ok .value { color: var(--good-text); }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.grid3 { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-bottom: 14px; }
+@media (max-width: 1100px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; box-shadow: var(--shadow); min-width: 0; }
+.panel h3 { margin: 0 0 2px; font-size: 14.5px; font-weight: 600; }
+.panel .desc { font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; }
+.panel-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.panel-head > div:first-child { flex: 1; }
+.chart-box { position: relative; height: 270px; }
+.chart-box.tall { height: 340px; }
+
+/* ============ TABLES ============ */
+.table-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 10px; max-height: 560px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; cursor: pointer; user-select: none; }
+th.r, td.r { text-align: right; }
+td.num { white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--accent-soft); }
+tr.clickable { cursor: pointer; }
+tfoot td { font-weight: 700; background: var(--surface-2); position: sticky; bottom: 0; border-top: 1px solid var(--border); }
+td.narr { max-width: 340px; color: var(--text-secondary); }
+.neg { color: var(--critical); }
+.pager { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin-top: 10px; font-size: 12.5px; color: var(--text-secondary); }
+
+/* ============ CHECKS ============ */
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.check { background: var(--surface-1); border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: 12px; padding: 14px 16px; cursor: pointer; box-shadow: var(--shadow); transition: transform .1s; }
+.check:hover { transform: translateY(-1px); border-color: var(--accent); }
+.check.active { outline: 2px solid var(--accent); }
+.check.sev-critical { border-left-color: var(--critical); }
+.check.sev-serious { border-left-color: var(--serious); }
+.check.sev-warning { border-left-color: var(--warning); }
+.check.sev-good { border-left-color: var(--good); }
+.check .top { display: flex; align-items: center; gap: 8px; }
+.check .title { font-weight: 600; font-size: 13.5px; flex: 1; }
+.pill { font-size: 11px; font-weight: 600; border-radius: 20px; padding: 2px 8px; display: inline-flex; gap: 4px; align-items: center; white-space: nowrap; }
+.pill.critical { background: color-mix(in srgb, var(--critical) 14%, transparent); color: var(--critical); }
+.pill.serious { background: color-mix(in srgb, var(--serious) 18%, transparent); color: #b5531f; }
+.pill.warning { background: color-mix(in srgb, var(--warning) 20%, transparent); color: #8a5d00; }
+.pill.good { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good-text); }
+:root[data-theme="dark"] .pill.serious, :root[data-theme="dark"] .pill.warning { color: var(--text-primary); }
+.check .ref { font-size: 11.5px; color: var(--text-muted); margin: 4px 0 10px; }
+.check .stats { display: flex; gap: 18px; }
+.check .stats div { font-size: 11.5px; color: var(--text-secondary); }
+.check .stats b { display: block; font-size: 18px; color: var(--text-primary); font-weight: 700; }
+
+/* ============ MISC ============ */
+.view { display: none; }
+.view.active { display: block; }
+.empty { text-align: center; padding: 70px 20px; color: var(--text-secondary); }
+.empty h2 { color: var(--text-primary); font-size: 20px; margin-bottom: 6px; }
+.empty .actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+.note { font-size: 12px; color: var(--text-secondary); background: var(--surface-2); border: 1px dashed var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+.tag { font-size: 11px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; color: var(--text-secondary); white-space: nowrap; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.ledger-pick { min-width: 320px; }
+
+/* modal */
+.overlay { position: fixed; inset: 0; background: rgba(15,27,45,.55); display: none; place-items: center; z-index: 50; padding: 20px; }
+.overlay.show { display: grid; }
+.modal { background: var(--surface-1); border-radius: 14px; width: min(640px, 100%); max-height: 90vh; overflow: auto; padding: 22px 24px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+.modal h2 { margin: 0 0 4px; font-size: 18px; }
+.modal .sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 16px; }
+.modal section { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+.modal section h4 { margin: 0 0 8px; font-size: 13.5px; }
+.modal .row { display: flex; gap: 8px; }
+.modal .row input { flex: 1; }
+.map-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+.map-grid label { font-size: 12px; color: var(--text-secondary); display: flex; flex-direction: column; gap: 4px; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.loading { position: fixed; inset: 0; background: color-mix(in srgb, var(--bg) 85%, transparent); display: none; place-items: center; z-index: 60; font-weight: 600; }
+.loading.show { display: grid; }
+.spinner { width: 34px; height: 34px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 10px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--sidebar); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; display: none; z-index: 70; max-width: 420px; }
+
+@media (max-width: 800px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar { position: static; height: auto; }
+  .nav { display: flex; overflow-x: auto; gap: 4px; }
+  .nav button { white-space: nowrap; width: auto; }
+  .sidebar-foot { display: none; }
+  .main { padding: 16px; }
+}
+@media print {
+  .sidebar, .filters, .topbar .btn, .pager { display: none !important; }
+  .app { grid-template-columns: 1fr; }
+  .view { display: block !important; page-break-after: always; }
+  .table-wrap { max-height: none; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand"><div class="logo">₹</div><div>Ledger Analytics<small>Audit dashboard</small></div></div>
+    <nav class="nav" id="nav">
+      <button data-view="overview" class="active"><span class="ico">◧</span>Overview</button>
+      <button data-view="tb"><span class="ico">≡</span>Trial balance</button>
+      <button data-view="ledger"><span class="ico">⎘</span>Ledger view</button>
+      <button data-view="checks"><span class="ico">⚑</span>Audit checks <span class="badge" id="flagBadge" style="display:none">0</span></button>
+      <button data-view="benford"><span class="ico">∿</span>Benford's law</button>
+      <button data-view="entries"><span class="ico">☰</span>All entries</button>
+    </nav>
+    <div class="sidebar-foot" id="sourceInfo">No data loaded</div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="pageTitle">Overview</h1>
+        <div class="sub" id="pageSub">Load a ledger to begin</div>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn" id="themeBtn" title="Switch light / dark">☾ Theme</button>
+      <button class="btn" id="printBtn">⎙ Print</button>
+      <button class="btn primary" id="sourceBtn">⇪ Load data</button>
+    </div>
+
+    <div id="emptyState" class="empty">
+      <h2>Analyse a general ledger in seconds</h2>
+      <div>Connect a published Google Sheet, upload a CSV / Excel export from Tally or any accounting software,<br>or try it with sample data first.</div>
+      <div class="actions">
+        <button class="btn primary" onclick="openSource()">⇪ Load data</button>
+        <button class="btn" onclick="loadSample()">▶ Try sample data</button>
+      </div>
+    </div>
+
+    <div id="dash" style="display:none">
+      <div class="filters">
+        <label>From <input type="date" id="fFrom"></label>
+        <label>To <input type="date" id="fTo"></label>
+        <label>Voucher type <select id="fType"><option value="">All</option></select></label>
+        <label>Group <select id="fGroup"><option value="">All</option></select></label>
+        <button class="btn small" id="fReset">Reset</button>
+        <span class="count" id="fCount"></span>
+      </div>
+
+      <!-- OVERVIEW -->
+      <section class="view active" id="view-overview">
+        <div class="kpis" id="kpis"></div>
+        <div class="grid3">
+          <div class="panel"><h3>Monthly turnover</h3><div class="desc">Total debits posted each month</div><div class="chart-box"><canvas id="cMonthly"></canvas></div></div>
+          <div class="panel"><h3>Voucher types</h3><div class="desc">Debit value by voucher type</div><div class="chart-box"><canvas id="cVtype"></canvas></div></div>
+        </div>
+        <div class="grid2">
+          <div class="panel"><h3>Top 10 ledgers by turnover</h3><div class="desc">Debit + credit volume · click a bar to open the ledger</div><div class="chart-box tall"><canvas id="cTop"></canvas></div></div>
+          <div class="panel"><h3>Entries by day of week</h3><div class="desc">Count of entries · weekend postings are shaded orange</div><div class="chart-box tall"><canvas id="cWeekday"></canvas></div></div>
+        </div>
+      </section>
+
+      <!-- TRIAL BALANCE -->
+      <section class="view" id="view-tb">
+        <div class="panel">
+          <div class="panel-head">
+            <div><h3>Trial balance</h3><div class="desc">Ledger-wise totals for the filtered period · click a row to open the ledger</div></div>
+            <select class="field" id="tbBy"><option value="ledger">By ledger</option><option value="group">By group</option></select>
+            <input class="field" id="tbSearch" placeholder="Search ledger…">
+            <button class="btn small" onclick="exportTB()">⤓ CSV</button>
+          </div>
+          <div class="table-wrap"><table id="tbTable"></table></div>
+          <div class="note" id="tbNote"></div>
+        </div>
+      </section>
+
+      <!-- LEDGER -->
+      <section class="view" id="view-ledger">
+        <div class="filters" style="margin-top:-4px">
+          <label>Ledger <input list="ledgerList" class="ledger-pick" id="ledgerPick" placeholder="Type to search a ledger…"></label>
+          <datalist id="ledgerList"></datalist>
+          <button class="btn small" onclick="exportLedger()">⤓ CSV</button>
+        </div>
+        <div class="kpis" id="ledgerKpis"></div>
+        <div class="grid2">
+          <div class="panel"><h3>Monthly net movement</h3><div class="desc">Debit minus credit each month · red bars are net credits</div><div class="chart-box"><canvas id="cLedMonth"></canvas></div></div>
+          <div class="panel"><h3>Running balance</h3><div class="desc">Closing balance after each day (Dr positive, Cr negative)</div><div class="chart-box"><canvas id="cLedBal"></canvas></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h3>Ledger account</h3><div class="desc">Transactions with running balance</div></div></div>
+          <div class="table-wrap"><table id="ledTable"></table></div>
+          <div class="pager" id="ledPager"></div>
+        </div>
+      </section>
+
+      <!-- CHECKS -->
+      <section class="view" id="view-checks">
+        <div class="filters" style="margin-top:-4px">
+          <label>Cash payment limit (40A(3)) ₹ <input type="number" id="tCash" value="10000" style="width:100px"></label>
+          <label>Cash receipt limit (269ST) ₹ <input type="number" id="tReceipt" value="200000" style="width:110px"></label>
+          <label>Round-sum min ₹ <input type="number" id="tRound" value="10000" style="width:100px"></label>
+          <label>High-value ₹ <input type="number" id="tHigh" value="1000000" style="width:110px"></label>
+          <label>Year-end window (days) <input type="number" id="tYE" value="7" style="width:60px"></label>
+        </div>
+        <div class="checks" id="checkCards"></div>
+        <div class="panel">
+          <div class="panel-head">
+            <div><h3 id="checkTitle">Select a check above</h3><div class="desc" id="checkDesc">Click any card to see the entries behind it</div></div>
+            <button class="btn small" onclick="exportCheck()">⤓ CSV</button>
+          </div>
+          <div class="table-wrap"><table id="checkTable"></table></div>
+          <div class="pager" id="checkPager"></div>
+        </div>
+      </section>
+
+      <!-- BENFORD -->
+      <section class="view" id="view-benford">
+        <div class="kpis" id="benfordKpis"></div>
+        <div class="panel" style="margin-bottom:14px">
+          <h3>First-digit test</h3><div class="desc">Share of amounts (≥ ₹10) starting with each digit, against Benford's expected distribution</div>
+          <div class="legend"><span><i style="background:var(--series-1)"></i>Actual</span><span><i style="background:var(--series-2);height:3px;border-radius:1px"></i>Benford expected</span></div>
+          <div class="chart-box tall"><canvas id="cBenford"></canvas></div>
+        </div>
+        <div class="panel">
+          <h3>Digit-wise deviation</h3><div class="desc">Large positive differences show digits that appear more often than expected · click a row to see those entries</div>
+          <div class="table-wrap"><table id="benTable"></table></div>
+          <div class="note">Benford's law works best on large, naturally occurring populations (1,000+ amounts spanning several orders of magnitude). Fixed amounts like rent, salaries and EMIs naturally deviate. Treat deviations as a pointer for sampling, not as evidence of error. Conformity based on Nigrini's MAD thresholds.</div>
+        </div>
+      </section>
+
+      <!-- ENTRIES -->
+      <section class="view" id="view-entries">
+        <div class="panel">
+          <div class="panel-head">
+            <div><h3>All entries</h3><div class="desc">Every posting in the filtered period</div></div>
+            <input class="field" id="entSearch" placeholder="Search ledger, voucher no, narration, amount…" style="width:320px">
+            <button class="btn small" onclick="exportEntries()">⤓ CSV</button>
+          </div>
+          <div class="table-wrap"><table id="entTable"></table></div>
+          <div class="pager" id="entPager"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- ============ SOURCE MODAL ============ -->
+<div class="overlay" id="srcModal">
+  <div class="modal">
+    <h2>Load ledger data</h2>
+    <div class="sub">One row per posting: date, voucher no, ledger, debit and credit. Tally Day Book or Ledger exports work.</div>
+    <section>
+      <h4>Google Sheet (published as CSV)</h4>
+      <div class="row"><input class="field" id="srcUrl" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?output=csv"><button class="btn primary" onclick="loadUrl()">Load</button></div>
+      <div class="note">In Google Sheets: File → Share → Publish to web → choose the tab → CSV → Publish. The link is remembered on this computer.</div>
+    </section>
+    <section>
+      <h4>Upload a file from this computer</h4>
+      <input type="file" id="srcFile" accept=".csv,.xlsx,.xls,.txt">
+      <div class="note">CSV or Excel. The file is read inside your browser and never uploaded anywhere, so this is the safe choice for confidential client ledgers.</div>
+    </section>
+    <section>
+      <h4>Sample data</h4>
+      <button class="btn" onclick="loadSample()">▶ Load sample ledger (FY 2025-26)</button>
+    </section>
+    <div class="modal-foot"><button class="btn" onclick="closeModal('srcModal')">Close</button></div>
+  </div>
+</div>
+
+<!-- ============ MAPPING MODAL ============ -->
+<div class="overlay" id="mapModal">
+  <div class="modal">
+    <h2>Match your columns</h2>
+    <div class="sub">Tell the dashboard which column holds what. Fields marked * are needed. Use either Debit + Credit columns, or a single Amount column with a Dr/Cr column.</div>
+    <div class="map-grid" id="mapGrid"></div>
+    <div class="modal-foot"><button class="btn" onclick="closeModal('mapModal')">Cancel</button><button class="btn primary" onclick="applyMapping()">Analyse</button></div>
+  </div>
+</div>
+
+<div class="loading" id="loading"><div><div class="spinner"></div><span id="loadingText">Loading…</span></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   SETTINGS — optional: paste your published Google Sheet CSV link here
+   so the dashboard loads it automatically for everyone who opens the page.
+   Leave empty to choose the data source from the "Load data" button.
+   ===================================================================== */
+const DEFAULT_DATA_URL = '';
+
+/* ------------------------------------------------------------------ */
+const FIELDS = [
+  { key: 'date',   label: 'Date *',            guess: [/^date$/i, /voucher ?date/i, /txn ?date|trans.*date|posting date|vch ?date|^dt$/i, /date/i] },
+  { key: 'vno',    label: 'Voucher no',        guess: [/^(vch|voucher|vou|jv|doc(ument)?|ref(erence)?|entry)[ _.]*(no|number|#|id)?$/i, /voucher.*no|vch.*no|doc.*no|ref.*no/i] },
+  { key: 'vtype',  label: 'Voucher type',      guess: [/voucher ?type|vch ?type|vou.*type|^type$|txn ?type|doc ?type/i] },
+  { key: 'ledger', label: 'Ledger / account *',guess: [/^(ledger|account|particulars|account name|ledger name|gl ?name|head)$/i, /ledger|account|particular|gl/i] },
+  { key: 'group',  label: 'Group / category',  guess: [/^(group|parent|under|category|account ?group|gl ?group|primary group)$/i, /group|category|parent/i] },
+  { key: 'dr',     label: 'Debit',             guess: [/^(debit|dr|debit amount|dr amount|debit ?\(.*\))$/i, /debit|^dr\b/i] },
+  { key: 'cr',     label: 'Credit',            guess: [/^(credit|cr|credit amount|cr amount|credit ?\(.*\))$/i, /credit|^cr\b/i] },
+  { key: 'amount', label: 'Amount (if no Dr/Cr columns)', guess: [/^(amount|amt|value|rs|inr)$/i, /amount/i] },
+  { key: 'drcr',   label: 'Dr / Cr indicator', guess: [/^(dr ?\/ ?cr|cr ?\/ ?dr|dr_cr|drcr|side|nature|d\/c|dr or cr|type ?dr ?cr)\.?$/i] },
+  { key: 'narr',   label: 'Narration',         guess: [/narration|description|remarks|particulars ?\/ ?narration|memo|details/i] },
+  { key: 'party',  label: 'Party / against',   guess: [/party|against|contra|counter|vendor|customer|name/i] },
+];
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+let raw = [], headers = [], mapping = {}, entries = [], filtered = [];
+let sourceLabel = '';
+const charts = {};
+const state = { ledger: null, ledPage: 0, entPage: 0, checkKey: null, checkPage: 0, tbSort: { k: 'name', d: 1 } };
+const PAGE = 100;
+
+/* ---------- storage helpers (wrapped: storage can be unavailable) ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('la_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('la_' + k, JSON.stringify(v)); } catch {} }
+};
+
+/* ---------- formatting ---------- */
+const nf0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+const nf2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const inr = v => '₹' + nf2.format(v);
+const inr0 = v => '₹' + nf0.format(v);
+function inrShort(v) {
+  const a = Math.abs(v), s = v < 0 ? '-' : '';
+  if (a >= 1e7) return s + '₹' + (a / 1e7).toFixed(2) + ' Cr';
+  if (a >= 1e5) return s + '₹' + (a / 1e5).toFixed(2) + ' L';
+  if (a >= 1e3) return s + '₹' + (a / 1e3).toFixed(1) + ' K';
+  return s + '₹' + a.toFixed(0);
+}
+const drcr = v => Math.abs(v) < 0.005 ? '0.00' : nf2.format(Math.abs(v)) + (v > 0 ? ' Dr' : ' Cr');
+const fmtDate = d => d ? String(d.getDate()).padStart(2, '0') + '-' + MONTHS[d.getMonth()] + '-' + d.getFullYear() : '';
+const isoDate = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const $ = id => document.getElementById(id);
+
+/* ---------- parsing ---------- */
+function parseAmount(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number') return v;
+  let s = String(v).trim();
+  let neg = false;
+  if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
+  if (/\bcr\.?$/i.test(s)) neg = true;
+  s = s.replace(/[₹,\s]|rs\.?|inr|dr\.?|cr\.?/gi, '');
+  if (s.startsWith('-')) { neg = !neg; s = s.slice(1); }
+  const n = parseFloat(s);
+  return isNaN(n) ? 0 : (neg ? -n : n);
+}
+function parseDate(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (v instanceof Date) return isNaN(v) ? null : new Date(v.getFullYear(), v.getMonth(), v.getDate());
+  if (typeof v === 'number' || /^\d{5}(\.\d+)?$/.test(String(v).trim())) {   // Excel serial
+    const n = Number(v); if (n > 20000 && n < 80000) { const d = new Date(Math.round((n - 25569) * 864e5)); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); }
+  }
+  const s = String(v).trim();
+  let m;
+  if ((m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return new Date(+m[1], +m[2] - 1, +m[3]);
+  if ((m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/))) { let y = +m[3]; if (y < 100) y += 2000; return new Date(y, +m[2] - 1, +m[1]); }   // Indian DD-MM-YYYY
+  if ((m = s.match(/^(\d{1,2})[-\s\/]([A-Za-z]{3,9})[-\s\/,]*(\d{2,4})/))) {
+    const mi = MONTHS.findIndex(x => x.toLowerCase() === m[2].slice(0, 3).toLowerCase());
+    if (mi >= 0) { let y = +m[3]; if (y < 100) y += 2000; return new Date(y, mi, +m[1]); }
+  }
+  const d = new Date(s); return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+function guessMapping(hdrs) {
+  const map = {}, used = new Set();
+  const order = ['drcr', 'date', 'vno', 'vtype', 'dr', 'cr', 'amount', 'ledger', 'group', 'narr', 'party'];
+  for (const f of order.map(k => FIELDS.find(x => x.key === k))) {
+    for (const re of f.guess) {
+      const h = hdrs.find(h => !used.has(h) && re.test(h.trim()));
+      if (h) { map[f.key] = h; used.add(h); break; }
+    }
+  }
+  return map;
+}
+const mappingOk = m => m.date && m.ledger && ((m.dr || m.cr) || m.amount);
+
+function buildEntries() {
+  const m = mapping, out = [];
+  let skipped = 0;
+  raw.forEach((r, i) => {
+    const date = parseDate(r[m.date]);
+    const ledger = String(r[m.ledger] ?? '').trim();
+    let dr = 0, cr = 0;
+    if (m.dr || m.cr) {
+      dr = m.dr ? parseAmount(r[m.dr]) : 0;
+      cr = m.cr ? parseAmount(r[m.cr]) : 0;
+      if (dr < 0) { cr += -dr; dr = 0; }
+      if (cr < 0) { dr += -cr; cr = 0; }
+    } else {
+      const a = parseAmount(r[m.amount]);
+      const side = m.drcr ? String(r[m.drcr] ?? '').trim().toLowerCase() : '';
+      if (side.startsWith('c')) cr = Math.abs(a);
+      else if (side.startsWith('d')) dr = Math.abs(a);
+      else if (a >= 0) dr = a; else cr = -a;
+    }
+    if (!date || !ledger || (dr === 0 && cr === 0)) { skipped++; return; }
+    out.push({
+      i, date, t: date.getTime(), ledger, dr, cr, amt: dr || cr,
+      vno: m.vno ? String(r[m.vno] ?? '').trim() : '',
+      vtype: m.vtype ? String(r[m.vtype] ?? '').trim() : '',
+      group: m.group ? String(r[m.group] ?? '').trim() : '',
+      narr: m.narr ? String(r[m.narr] ?? '').trim() : '',
+      party: m.party ? String(r[m.party] ?? '').trim() : '',
+    });
+  });
+  out.sort((a, b) => a.t - b.t || a.vno.localeCompare(b.vno, undefined, { numeric: true }) || a.i - b.i);
+  // voucher key: voucher no + date (fallback: row group)
+  out.forEach(e => e.vkey = (e.vno || '#' + e.i) + '|' + e.t);
+  entries = out;
+  return skipped;
+}
+
+/* ---------- loading ---------- */
+function showLoading(t) { $('loadingText').textContent = t; $('loading').classList.add('show'); }
+function hideLoading() { $('loading').classList.remove('show'); }
+function toast(msg, ms = 4000) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', ms); }
+function openSource() { $('srcUrl').value = store.get('url', DEFAULT_DATA_URL || ''); $('srcModal').classList.add('show'); }
+function closeModal(id) { $(id).classList.remove('show'); }
+
+function loadUrl(url) {
+  url = (url || $('srcUrl').value).trim();
+  if (!url) { toast('Paste a published CSV link first'); return; }
+  if (/docs\.google\.com\/spreadsheets\/d\/(?!e\/)/.test(url) && !/output=csv|format=csv/.test(url)) {
+    toast('That looks like a normal sheet link. Use File → Share → Publish to web → CSV and paste that link.', 7000); return;
+  }
+  if (location.protocol === 'file:') toast('Tip: Google Sheet links may not load from a file opened on your computer. Upload the file instead, or open the page from GitHub Pages.', 7000);
+  showLoading('Fetching sheet…');
+  Papa.parse(url, {
+    download: true, header: true, skipEmptyLines: 'greedy',
+    complete: res => { store.set('url', url); hideLoading(); closeModal('srcModal'); ingest(res.data, res.meta.fields, 'Google Sheet'); },
+    error: () => { hideLoading(); toast('Could not load that link. Check it is published as CSV and that you opened this page from a website (not a file on your computer).', 8000); }
+  });
+}
+function loadFile(file) {
+  if (!file) return;
+  showLoading('Reading ' + file.name + '…');
+  const name = file.name;
+  if (/\.xlsx?$/i.test(name)) {
+    const fr = new FileReader();
+    fr.onload = e => {
+      try {
+        const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        let rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+        // find header row: first row with >= 3 non-empty text cells
+        let hi = rows.findIndex(r => r.filter(c => typeof c === 'string' && c.trim()).length >= 3);
+        if (hi < 0) hi = 0;
+        const hdr = rows[hi].map((h, i) => String(h || 'Column ' + (i + 1)).trim());
+        const data = rows.slice(hi + 1).map(r => Object.fromEntries(hdr.map((h, i) => [h, r[i]])));
+        hideLoading(); closeModal('srcModal'); ingest(data, hdr, name);
+      } catch (err) { hideLoading(); toast('Could not read that Excel file: ' + err.message, 7000); }
+    };
+    fr.readAsArrayBuffer(file);
+  } else {
+    Papa.parse(file, { header: true, skipEmptyLines: 'greedy',
+      complete: res => { hideLoading(); closeModal('srcModal'); ingest(res.data, res.meta.fields, name); },
+      error: err => { hideLoading(); toast('Could not read file: ' + err.message); } });
+  }
+}
+function ingest(data, hdrs, label) {
+  raw = data; headers = (hdrs || []).filter(Boolean); sourceLabel = label;
+  if (!raw.length) { toast('No rows found in that source'); return; }
+  const saved = store.get('map_' + headers.join('|'), null);
+  mapping = saved || guessMapping(headers);
+  if (!mappingOk(mapping) || !saved) openMapping(); else run();
+}
+function openMapping() {
+  const opts = ['<option value="">— none —</option>'].concat(headers.map(h => `<option value="${esc(h)}">${esc(h)}</option>`)).join('');
+  $('mapGrid').innerHTML = FIELDS.map(f => `<label>${f.label}<select class="field" data-k="${f.key}">${opts}</select></label>`).join('');
+  $('mapGrid').querySelectorAll('select').forEach(s => s.value = mapping[s.dataset.k] || '');
+  $('mapModal').classList.add('show');
+}
+function applyMapping() {
+  const m = {};
+  $('mapGrid').querySelectorAll('select').forEach(s => { if (s.value) m[s.dataset.k] = s.value; });
+  if (!mappingOk(m)) { toast('Pick at least Date, Ledger, and Debit/Credit (or Amount).'); return; }
+  mapping = m; store.set('map_' + headers.join('|'), m);
+  closeModal('mapModal'); run();
+}
+function run() {
+  const skipped = buildEntries();
+  if (!entries.length) { toast('No usable rows. Check the column mapping.'); openMapping(); return; }
+  $('emptyState').style.display = 'none'; $('dash').style.display = 'block';
+  const min = entries[0].date, max = entries[entries.length - 1].date;
+  $('fFrom').value = isoDate(min); $('fTo').value = isoDate(max);
+  fillSelect('fType', [...new Set(entries.map(e => e.vtype).filter(Boolean))].sort());
+  fillSelect('fGroup', [...new Set(entries.map(e => e.group).filter(Boolean))].sort());
+  $('fType').parentElement.style.display = mapping.vtype ? '' : 'none';
+  $('fGroup').parentElement.style.display = mapping.group ? '' : 'none';
+  $('sourceInfo').innerHTML = `<b>${esc(sourceLabel)}</b><br>${nf0.format(entries.length)} postings · ${fmtDate(min)} to ${fmtDate(max)}${skipped ? `<br>${nf0.format(skipped)} blank/zero rows skipped` : ''}<br><a href="#" onclick="openMapping();return false" style="color:#9dc8f7">Change column mapping</a>`;
+  state.ledger = null;
+  const v = document.querySelector('.nav button.active').dataset.view; $('pageSub').textContent = TITLES[v][1];
+  applyFilters();
+  if (skipped) toast(`${nf0.format(skipped)} rows skipped (no date, ledger or amount).`);
+}
+function fillSelect(id, vals) { $(id).innerHTML = '<option value="">All</option>' + vals.map(v => `<option>${esc(v)}</option>`).join(''); }
+
+/* ---------- filters ---------- */
+function applyFilters() {
+  const from = $('fFrom').value ? new Date($('fFrom').value + 'T00:00').getTime() : -Infinity;
+  const to = $('fTo').value ? new Date($('fTo').value + 'T00:00').getTime() : Infinity;
+  const vt = $('fType').value, gr = $('fGroup').value;
+  filtered = entries.filter(e => e.t >= from && e.t <= to && (!vt || e.vtype === vt) && (!gr || e.group === gr));
+  $('fCount').textContent = `${nf0.format(filtered.length)} of ${nf0.format(entries.length)} postings`;
+  state.entPage = 0; state.checkPage = 0;
+  renderAll();
+}
+function renderAll() {
+  computeChecks();
+  renderOverview(); renderTB(); renderLedgerList(); renderLedger(); renderChecks(); renderBenford(); renderEntries();
+}
+
+/* ---------- chart helpers ---------- */
+function baseOpts(extra = {}) {
+  const grid = css('--grid'), txt = css('--text-secondary');
+  return Object.assign({
+    responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+    interaction: { mode: 'index', intersect: false },
+    plugins: { legend: { display: false }, tooltip: { backgroundColor: css('--sidebar'), padding: 10, cornerRadius: 8, titleFont: { family: 'Inter', weight: '600' }, bodyFont: { family: 'Inter' } } },
+    scales: {
+      x: { grid: { display: false }, border: { color: grid }, ticks: { color: txt, font: { family: 'Inter', size: 11 }, maxRotation: 0, autoSkipPadding: 12 } },
+      y: { grid: { color: grid }, border: { display: false }, ticks: { color: txt, font: { family: 'Inter', size: 11 } } }
+    }
+  }, extra);
+}
+function draw(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart($(id), cfg); return charts[id]; }
+function monthKeys(list) {
+  const keys = [...new Set(list.map(e => e.date.getFullYear() * 12 + e.date.getMonth()))].sort((a, b) => a - b);
+  if (!keys.length) return [];
+  const all = []; for (let k = keys[0]; k <= keys[keys.length - 1]; k++) all.push(k); return all;
+}
+const mLabel = k => MONTHS[k % 12] + ' ' + String(Math.floor(k / 12)).slice(2);
+
+/* ---------- OVERVIEW ---------- */
+function renderOverview() {
+  const f = filtered;
+  const tDr = f.reduce((s, e) => s + e.dr, 0), tCr = f.reduce((s, e) => s + e.cr, 0);
+  const vouchers = new Set(f.map(e => e.vkey)).size, ledgers = new Set(f.map(e => e.ledger)).size;
+  const diff = tDr - tCr;
+  const flags = checks.filter(c => c.sev !== 'good' && c.rows.length).length;
+  $('kpis').innerHTML = [
+    kpi('Total debits', inrShort(tDr), inr0(tDr)),
+    kpi('Total credits', inrShort(tCr), inr0(tCr)),
+    kpi('Dr − Cr difference', Math.abs(diff) < 1 ? 'Tallied' : inrShort(diff), Math.abs(diff) < 1 ? 'Debits equal credits' : 'Books do not tally', Math.abs(diff) < 1 ? 'ok' : 'alert'),
+    kpi('Vouchers', nf0.format(vouchers), nf0.format(f.length) + ' postings'),
+    kpi('Ledgers used', nf0.format(ledgers), mapping.group ? new Set(f.map(e => e.group).filter(Boolean)).size + ' groups' : ''),
+    kpi('Checks with exceptions', flags + ' of ' + checks.length, 'See Audit checks', flags ? 'alert' : 'ok'),
+  ].join('');
+
+  const s1 = css('--series-1'), s2 = css('--series-2');
+  const mk = monthKeys(f), mDr = mk.map(k => 0);
+  f.forEach(e => { const i = mk.indexOf(e.date.getFullYear() * 12 + e.date.getMonth()); if (i >= 0) mDr[i] += e.dr; });
+  draw('cMonthly', { type: 'bar', data: { labels: mk.map(mLabel), datasets: [{ label: 'Debits', data: mDr, backgroundColor: s1, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 38, categoryPercentage: .8 }] },
+    options: baseOpts({ plugins: { legend: { display: false }, tooltip: { ...baseOpts().plugins.tooltip, callbacks: { label: c => ' ' + inr0(c.raw) } } }, scales: { ...baseOpts().scales, y: { ...baseOpts().scales.y, ticks: { ...baseOpts().scales.y.ticks, callback: v => inrShort(v) } } } }) });
+
+  // voucher types
+  const vt = {}; f.forEach(e => { const k = e.vtype || '(blank)'; vt[k] = (vt[k] || 0) + e.dr; });
+  const vtE = Object.entries(vt).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  draw('cVtype', hbar(vtE.map(x => x[0]), vtE.map(x => x[1]), s1, v => inr0(v)));
+
+  // top ledgers
+  const lt = {}; f.forEach(e => lt[e.ledger] = (lt[e.ledger] || 0) + e.dr + e.cr);
+  const top = Object.entries(lt).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const ch = draw('cTop', hbar(top.map(x => x[0]), top.map(x => x[1]), s1, v => inr0(v)));
+  ch.options.onClick = (ev, els) => { if (els.length) openLedger(top[els[0].index][0]); };
+  ch.options.onHover = (ev, els) => ev.native.target.style.cursor = els.length ? 'pointer' : 'default';
+
+  // weekday
+  const wd = [0, 0, 0, 0, 0, 0, 0]; f.forEach(e => wd[e.date.getDay()]++);
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  draw('cWeekday', { type: 'bar', data: { labels: order.map(d => DAYS[d]), datasets: [{ label: 'Entries', data: order.map(d => wd[d]), backgroundColor: order.map(d => d === 0 || d === 6 ? s2 : s1), borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 46 }] },
+    options: baseOpts({ plugins: { legend: { display: false }, tooltip: { ...baseOpts().plugins.tooltip, callbacks: { label: c => ' ' + nf0.format(c.raw) + ' entries' } } } }) });
+}
+function kpi(label, value, foot, cls = '') { return `<div class="kpi ${cls}"><div class="label">${label}</div><div class="value">${value}</div><div class="foot">${foot || ''}</div></div>`; }
+function hbar(labels, data, color, fmt) {
+  const o = baseOpts({ indexAxis: 'y', interaction: { mode: 'nearest', axis: 'y', intersect: false } });
+  o.plugins.tooltip.callbacks = { label: c => ' ' + fmt(c.raw) };
+  o.scales = {
+    x: { grid: { color: css('--grid') }, border: { display: false }, ticks: { color: css('--text-secondary'), font: { family: 'Inter', size: 11 }, maxRotation: 0, maxTicksLimit: 5, callback: v => inrShort(v) } },
+    y: { grid: { display: false }, border: { color: css('--grid') }, ticks: { color: css('--text-primary'), font: { family: 'Inter', size: 11.5 }, callback: function (v) { const l = this.getLabelForValue(v); return l.length > 26 ? l.slice(0, 25) + '…' : l; } } }
+  };
+  return { type: 'bar', data: { labels, datasets: [{ data, backgroundColor: color, borderRadius: { topRight: 4, bottomRight: 4 }, borderSkipped: 'left', maxBarThickness: 22, categoryPercentage: .82 }] }, options: o };
+}
+
+/* ---------- TRIAL BALANCE ---------- */
+let tbRows = [];
+function renderTB() {
+  const by = $('tbBy').value, q = $('tbSearch').value.toLowerCase();
+  const g = {};
+  filtered.forEach(e => {
+    const k = by === 'group' ? (e.group || '(no group)') : e.ledger;
+    if (!g[k]) g[k] = { name: k, group: e.group, dr: 0, cr: 0, n: 0 };
+    g[k].dr += e.dr; g[k].cr += e.cr; g[k].n++;
+  });
+  tbRows = Object.values(g).map(r => ({ ...r, bal: r.dr - r.cr }));
+  const { k, d } = state.tbSort;
+  tbRows.sort((a, b) => (typeof a[k] === 'string' ? a[k].localeCompare(b[k]) : a[k] - b[k]) * d);
+  const rows = tbRows.filter(r => !q || r.name.toLowerCase().includes(q) || (r.group || '').toLowerCase().includes(q));
+  const tot = rows.reduce((s, r) => ({ dr: s.dr + r.dr, cr: s.cr + r.cr, bdr: s.bdr + Math.max(r.bal, 0), bcr: s.bcr + Math.max(-r.bal, 0) }), { dr: 0, cr: 0, bdr: 0, bcr: 0 });
+  const arrow = key => state.tbSort.k === key ? (state.tbSort.d > 0 ? ' ↑' : ' ↓') : '';
+  const showGroup = by === 'ledger' && mapping.group;
+  $('tbTable').innerHTML = `<thead><tr>
+      <th data-s="name">${by === 'group' ? 'Group' : 'Ledger'}${arrow('name')}</th>${showGroup ? `<th data-s="group">Group${arrow('group')}</th>` : ''}
+      <th class="r" data-s="n">Entries${arrow('n')}</th><th class="r" data-s="dr">Debit${arrow('dr')}</th><th class="r" data-s="cr">Credit${arrow('cr')}</th>
+      <th class="r" data-s="bal">Closing Dr${arrow('bal')}</th><th class="r" data-s="bal">Closing Cr</th></tr></thead>
+    <tbody>${rows.map(r => `<tr class="${by === 'ledger' ? 'clickable' : ''}" data-l="${esc(r.name)}"><td>${esc(r.name)}</td>${showGroup ? `<td><span class="tag">${esc(r.group || '—')}</span></td>` : ''}
+      <td class="r num">${nf0.format(r.n)}</td><td class="r num">${nf2.format(r.dr)}</td><td class="r num">${nf2.format(r.cr)}</td>
+      <td class="r num">${r.bal > 0.005 ? nf2.format(r.bal) : ''}</td><td class="r num">${r.bal < -0.005 ? nf2.format(-r.bal) : ''}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total (${rows.length})</td>${showGroup ? '<td></td>' : ''}<td></td><td class="r num">${nf2.format(tot.dr)}</td><td class="r num">${nf2.format(tot.cr)}</td><td class="r num">${nf2.format(tot.bdr)}</td><td class="r num">${nf2.format(tot.bcr)}</td></tr></tfoot>`;
+  $('tbTable').querySelectorAll('th[data-s]').forEach(th => th.onclick = () => { const k = th.dataset.s; state.tbSort = { k, d: state.tbSort.k === k ? -state.tbSort.d : (k === 'name' || k === 'group' ? 1 : -1) }; renderTB(); });
+  if (by === 'ledger') $('tbTable').querySelectorAll('tr.clickable').forEach(tr => tr.onclick = () => openLedger(tr.dataset.l));
+  const diff = tot.dr - tot.cr;
+  $('tbNote').innerHTML = Math.abs(diff) < 1
+    ? '✓ Debits and credits agree for the filtered entries. Closing balances are movements within the selected period. Opening balances are included only if your data has them as entries.'
+    : `⚠ Debits exceed credits by <b class="num">${drcr(diff)}</b> for the filtered entries. Check for one-sided postings, missing rows, or a date/voucher-type filter that cuts vouchers.`;
+}
+function exportTB() { downloadCSV('trial_balance.csv', [['Name', 'Group', 'Entries', 'Debit', 'Credit', 'Closing Dr', 'Closing Cr'], ...tbRows.map(r => [r.name, r.group || '', r.n, r.dr.toFixed(2), r.cr.toFixed(2), r.bal > 0 ? r.bal.toFixed(2) : '', r.bal < 0 ? (-r.bal).toFixed(2) : ''])]); }
+
+/* ---------- LEDGER ---------- */
+function renderLedgerList() {
+  const names = [...new Set(entries.map(e => e.ledger))].sort();
+  $('ledgerList').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+}
+function openLedger(name) { state.ledger = name; state.ledPage = 0; $('ledgerPick').value = name; switchView('ledger'); renderLedger(); }
+let ledRows = [];
+function renderLedger() {
+  if (!state.ledger) {
+    const lt = {}; filtered.forEach(e => lt[e.ledger] = (lt[e.ledger] || 0) + e.dr + e.cr);
+    state.ledger = Object.entries(lt).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    $('ledgerPick').value = state.ledger || '';
+  }
+  const name = state.ledger;
+  const list = filtered.filter(e => e.ledger === name);
+  // contra ledgers: other ledgers in the same voucher
+  const byV = {}; filtered.forEach(e => (byV[e.vkey] = byV[e.vkey] || []).push(e));
+  let bal = 0;
+  ledRows = list.map(e => {
+    bal += e.dr - e.cr;
+    const others = (byV[e.vkey] || []).filter(x => x.ledger !== name).map(x => x.ledger);
+    const contra = e.party || (others.length ? [...new Set(others)].slice(0, 2).join(', ') + (new Set(others).size > 2 ? ' +' + (new Set(others).size - 2) : '') : '');
+    return { ...e, bal, contra };
+  });
+  const tDr = list.reduce((s, e) => s + e.dr, 0), tCr = list.reduce((s, e) => s + e.cr, 0);
+  const maxE = list.reduce((m, e) => e.amt > m.amt ? e : m, { amt: 0 });
+  $('ledgerKpis').innerHTML = [
+    kpi('Ledger', `<span style="font-size:17px">${esc(name || '—')}</span>`, list[0]?.group || ''),
+    kpi('Debits', inrShort(tDr), inr0(tDr)),
+    kpi('Credits', inrShort(tCr), inr0(tCr)),
+    kpi('Closing balance', inrShort(Math.abs(tDr - tCr)) + `<span style="font-size:14px;color:var(--text-secondary)"> ${tDr - tCr >= 0 ? 'Dr' : 'Cr'}</span>`, 'Movement in period'),
+    kpi('Entries', nf0.format(list.length), maxE.amt ? 'Largest ' + inr0(maxE.amt) + ' on ' + fmtDate(maxE.date) : ''),
+  ].join('');
+
+  const s1 = css('--series-1'), neg = css('--neg');
+  const mk = monthKeys(list), net = mk.map(() => 0);
+  list.forEach(e => { const i = mk.indexOf(e.date.getFullYear() * 12 + e.date.getMonth()); net[i] += e.dr - e.cr; });
+  const o1 = baseOpts(); o1.plugins.tooltip.callbacks = { label: c => ' Net ' + drcr(c.raw) };
+  o1.scales.y.ticks.callback = v => inrShort(v);
+  draw('cLedMonth', { type: 'bar', data: { labels: mk.map(mLabel), datasets: [{ data: net, backgroundColor: net.map(v => v >= 0 ? s1 : neg), borderRadius: 4, borderSkipped: false, maxBarThickness: 34 }] }, options: o1 });
+
+  const daily = []; ledRows.forEach(r => { if (daily.length && daily[daily.length - 1].t === r.t) daily[daily.length - 1].bal = r.bal; else daily.push({ t: r.t, d: r.date, bal: r.bal }); });
+  const o2 = baseOpts(); o2.plugins.tooltip.callbacks = { label: c => ' Balance ' + drcr(c.raw) };
+  o2.scales.y.ticks.callback = v => inrShort(v);
+  o2.scales.x.ticks.maxTicksLimit = 8;
+  draw('cLedBal', { type: 'line', data: { labels: daily.map(d => fmtDate(d.d)), datasets: [{ data: daily.map(d => d.bal), borderColor: s1, borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, pointHoverBorderWidth: 2, pointHoverBorderColor: css('--surface-1'), pointHoverBackgroundColor: s1, tension: .15, fill: { target: 'origin', above: s1 + '1a', below: neg + '1a' } }] }, options: o2 });
+
+  const total = ledRows.length, pages = Math.max(1, Math.ceil(total / PAGE));
+  state.ledPage = Math.min(state.ledPage, pages - 1);
+  const slice = ledRows.slice(state.ledPage * PAGE, (state.ledPage + 1) * PAGE);
+  $('ledTable').innerHTML = `<thead><tr><th>Date</th><th>Voucher</th>${mapping.vtype ? '<th>Type</th>' : ''}<th>Particulars</th><th>Narration</th><th class="r">Debit</th><th class="r">Credit</th><th class="r">Balance</th></tr></thead>
+    <tbody>${slice.map(r => `<tr><td class="num">${fmtDate(r.date)}</td><td class="num">${esc(r.vno)}</td>${mapping.vtype ? `<td><span class="tag">${esc(r.vtype)}</span></td>` : ''}<td>${esc(r.contra)}</td><td class="narr">${esc(r.narr)}</td>
+      <td class="r num">${r.dr ? nf2.format(r.dr) : ''}</td><td class="r num">${r.cr ? nf2.format(r.cr) : ''}</td><td class="r num">${drcr(r.bal)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="${mapping.vtype ? 5 : 4}">Total</td><td class="r num">${nf2.format(tDr)}</td><td class="r num">${nf2.format(tCr)}</td><td class="r num">${drcr(tDr - tCr)}</td></tr></tfoot>`;
+  pager('ledPager', state.ledPage, pages, total, p => { state.ledPage = p; renderLedger(); });
+}
+function exportLedger() { downloadCSV('ledger_' + (state.ledger || '').replace(/[^\w]+/g, '_') + '.csv', [['Date', 'Voucher', 'Type', 'Particulars', 'Narration', 'Debit', 'Credit', 'Balance'], ...ledRows.map(r => [fmtDate(r.date), r.vno, r.vtype, r.contra, r.narr, r.dr.toFixed(2), r.cr.toFixed(2), drcr(r.bal)])]); }
+
+/* ---------- AUDIT CHECKS ---------- */
+let checks = [];
+const num = id => parseFloat($(id).value) || 0;
+const isCash = l => /\bcash\b/i.test(l) && !/cash ?credit|\bcc\b|petty cash imprest/i.test(l) || /^petty cash$/i.test(l);
+function computeChecks() {
+  const f = filtered;
+  const cashLim = num('tCash'), rcptLim = num('tReceipt'), roundMin = num('tRound'), high = num('tHigh'), ye = num('tYE');
+  const byV = {}; f.forEach(e => (byV[e.vkey] = byV[e.vkey] || []).push(e));
+  const hasCash = f.some(e => isCash(e.ledger));
+
+  // cash payments: cash ledger credited, aggregate per voucher
+  const cashPay = [], cashRcpt = [];
+  if (hasCash) Object.values(byV).forEach(v => {
+    const c = v.filter(e => isCash(e.ledger));
+    const cr = c.reduce((s, e) => s + e.cr, 0), dr = c.reduce((s, e) => s + e.dr, 0);
+    const others = v.filter(e => !isCash(e.ledger));
+    // exclude contra (cash ↔ bank)
+    const isContra = others.length && others.every(e => /bank|\bsb\b|current a\/?c|\bod\b|cash credit/i.test(e.ledger + ' ' + e.group));
+    if (isContra) return;
+    if (cr > cashLim) cashPay.push(...c.filter(e => e.cr));
+    if (dr >= rcptLim) cashRcpt.push(...c.filter(e => e.dr));
+  });
+
+  // FY end detection: Indian FY ends 31 March
+  const last = f.length ? f[f.length - 1].date : new Date();
+  let fyEndYear = last.getMonth() >= 3 ? last.getFullYear() + 1 : last.getFullYear();
+  const fyEnd = new Date(fyEndYear, 2, 31).getTime();
+  const yeStart = fyEnd - (ye - 1) * 864e5;
+
+  // duplicates: same date + ledger + amount + side, in different vouchers
+  const dmap = {}; f.forEach(e => { const k = e.t + '|' + e.ledger + '|' + e.dr + '|' + e.cr; (dmap[k] = dmap[k] || []).push(e); });
+  const dups = Object.values(dmap).filter(g => g.length > 1 && new Set(g.map(e => e.vkey)).size > 1).flat();
+
+  // unbalanced vouchers
+  const unbal = [];
+  const multiLine = Object.values(byV).filter(v => v.length > 1).length;
+  Object.values(byV).forEach(v => { const d = v.reduce((s, e) => s + e.dr - e.cr, 0); if (Math.abs(d) > 1) unbal.push(...v.map(e => ({ ...e, _note: 'Diff ' + drcr(d) }))); });
+
+  const isRound = a => a >= roundMin && a % 1000 === 0;
+  const susWords = /\b(adjust|adjustment|suspense|misc|sundry|write ?off|w\/off|reversal|rectif|personal|cash withdrawn|self|director|loan to|advance to|correction|error)\b/i;
+
+  checks = [
+    { key: 'cashpay', title: 'Cash payments above limit', ref: `Sec. 40A(3), Income-tax Act · cash paid > ₹${nf0.format(cashLim)} in a voucher`, sev: 'critical', rows: cashPay, na: !hasCash && 'No ledger with "Cash" in its name found' },
+    { key: 'cashrcpt', title: 'Cash receipts at or above limit', ref: `Sec. 269ST · cash received ≥ ₹${nf0.format(rcptLim)} in a voucher`, sev: 'critical', rows: cashRcpt, na: !hasCash && 'No ledger with "Cash" in its name found' },
+    { key: 'unbal', title: 'Vouchers where Dr ≠ Cr', ref: 'Double-entry integrity · grouped by voucher no + date', sev: 'critical', rows: unbal, na: !mapping.vno ? 'Needs a voucher number column' : (multiLine < 2 && 'Data looks single-sided (one line per voucher)') },
+    { key: 'dup', title: 'Possible duplicate postings', ref: 'Same date, ledger and amount in different vouchers', sev: 'serious', rows: dups },
+    { key: 'ye', title: 'Year-end & post-year-end entries', ref: `Cut-off · last ${ye} days to 31-Mar-${fyEndYear} and anything dated after`, sev: 'serious', rows: f.filter(e => e.t >= yeStart) },
+    { key: 'high', title: 'High-value postings', ref: `Single posting ≥ ₹${nf0.format(high)}`, sev: 'serious', rows: f.filter(e => e.amt >= high) },
+    { key: 'sus', title: 'Sensitive words in narration / ledger', ref: 'Suspense, adjustment, write-off, reversal, personal, director…', sev: 'serious', rows: f.filter(e => susWords.test(e.narr + ' ' + e.ledger)) },
+    { key: 'round', title: 'Round-sum entries', ref: `Multiples of ₹1,000 and ≥ ₹${nf0.format(roundMin)}`, sev: 'warning', rows: f.filter(e => isRound(e.amt)) },
+    { key: 'weekend', title: 'Sunday & holiday-weekend postings', ref: 'Entries dated Saturday or Sunday', sev: 'warning', rows: f.filter(e => e.date.getDay() === 0 || e.date.getDay() === 6) },
+    { key: 'nonarr', title: 'Entries without narration', ref: 'Blank or one-word narration', sev: 'warning', rows: f.filter(e => e.narr.split(/\s+/).filter(Boolean).length < 2), na: !mapping.narr && 'Needs a narration column' },
+  ];
+  checks.forEach(c => { if (c.na) { c.rows = []; } c.amt = c.rows.reduce((s, e) => s + e.amt, 0); if (!c.na && !c.rows.length) c.sev = 'good'; });
+  const n = checks.filter(c => c.sev !== 'good' && !c.na && c.rows.length).length;
+  $('flagBadge').textContent = n; $('flagBadge').style.display = n ? '' : 'none';
+}
+const sevLabel = { critical: '● Critical', serious: '▲ Serious', warning: '◆ Review', good: '✓ Clear' };
+function renderChecks() {
+  $('checkCards').innerHTML = checks.map(c => `
+    <div class="check sev-${c.na ? 'none' : c.sev} ${state.checkKey === c.key ? 'active' : ''}" data-k="${c.key}">
+      <div class="top"><div class="title">${c.title}</div>${c.na ? '<span class="pill" style="background:var(--surface-2);color:var(--text-muted)">N/A</span>' : `<span class="pill ${c.sev}">${sevLabel[c.sev]}</span>`}</div>
+      <div class="ref">${esc(c.ref)}</div>
+      ${c.na ? `<div class="ref" style="margin:0">${esc(c.na)}</div>` : `<div class="stats"><div><b class="num">${nf0.format(c.rows.length)}</b>entries</div><div><b class="num">${inrShort(c.amt)}</b>value</div><div><b class="num">${filtered.length ? (c.rows.length / filtered.length * 100).toFixed(1) : 0}%</b>of postings</div></div>`}
+    </div>`).join('');
+  $('checkCards').querySelectorAll('.check').forEach(el => el.onclick = () => { state.checkKey = el.dataset.k; state.checkPage = 0; renderChecks(); });
+  renderCheckTable();
+}
+function renderCheckTable() {
+  const c = checks.find(x => x.key === state.checkKey);
+  if (!c) { $('checkTable').innerHTML = ''; $('checkPager').innerHTML = ''; return; }
+  $('checkTitle').textContent = c.title + ' · ' + nf0.format(c.rows.length) + ' entries';
+  $('checkDesc').textContent = c.ref;
+  entryTable('checkTable', 'checkPager', c.rows, state.checkPage, p => { state.checkPage = p; renderCheckTable(); }, c.key === 'unbal');
+}
+function exportCheck() { const c = checks.find(x => x.key === state.checkKey); if (c) exportRows('check_' + c.key + '.csv', c.rows); }
+
+/* ---------- BENFORD ---------- */
+const BEN = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => Math.log10(1 + 1 / d));
+let benRows = [];
+function renderBenford() {
+  const amts = filtered.filter(e => e.amt >= 10);
+  const cnt = Array(9).fill(0);
+  const firstDigit = a => +String(Math.floor(a)).replace(/^0+/, '')[0];
+  amts.forEach(e => cnt[firstDigit(e.amt) - 1]++);
+  const n = amts.length || 1;
+  const act = cnt.map(c => c / n);
+  const mad = act.reduce((s, a, i) => s + Math.abs(a - BEN[i]), 0) / 9;
+  const conf = mad < 0.006 ? ['Close conformity', 'ok'] : mad < 0.012 ? ['Acceptable conformity', 'ok'] : mad < 0.015 ? ['Marginal conformity', ''] : ['Nonconformity', 'alert'];
+  const chi = cnt.reduce((s, c, i) => s + (c - n * BEN[i]) ** 2 / (n * BEN[i]), 0);
+  $('benfordKpis').innerHTML = [
+    kpi('Amounts tested', nf0.format(amts.length), 'Postings of ₹10 or more'),
+    kpi('Mean absolute deviation', mad.toFixed(4), 'Nigrini thresholds 0.006 / 0.012 / 0.015'),
+    kpi('Result', conf[0], amts.length < 500 ? '⚠ Small sample: read with care' : 'First-digit test', conf[1]),
+    kpi('Chi-square (8 df)', chi.toFixed(1), chi > 15.51 ? 'Above 15.51 critical value (5%)' : 'Below 15.51 critical value (5%)'),
+  ].join('');
+  const o = baseOpts(); o.plugins.tooltip.callbacks = { label: c => ' ' + c.dataset.label + ': ' + (c.raw * 100).toFixed(1) + '%' };
+  o.scales.y.ticks.callback = v => (v * 100).toFixed(0) + '%';
+  o.scales.x.title = { display: true, text: 'First digit', color: css('--text-secondary') };
+  draw('cBenford', { data: { labels: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], datasets: [
+    { type: 'line', label: 'Benford expected', data: BEN, borderColor: css('--series-2'), borderWidth: 2, pointRadius: 4, pointBackgroundColor: css('--series-2'), pointBorderColor: css('--surface-1'), pointBorderWidth: 2, order: 0 },
+    { type: 'bar', label: 'Actual', data: act, backgroundColor: css('--series-1'), borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: 'bottom', maxBarThickness: 48, order: 1 }] }, options: o });
+  benRows = cnt.map((c, i) => ({ d: i + 1, c, act: act[i], exp: BEN[i], diff: act[i] - BEN[i], z: (Math.abs(act[i] - BEN[i]) - 1 / (2 * n)) / Math.sqrt(BEN[i] * (1 - BEN[i]) / n) }));
+  $('benTable').innerHTML = `<thead><tr><th>Digit</th><th class="r">Count</th><th class="r">Actual</th><th class="r">Expected</th><th class="r">Difference</th><th class="r">Z-stat</th><th>Flag</th></tr></thead>
+    <tbody>${benRows.map(r => `<tr class="clickable" data-d="${r.d}"><td class="num"><b>${r.d}</b></td><td class="r num">${nf0.format(r.c)}</td><td class="r num">${(r.act * 100).toFixed(2)}%</td><td class="r num">${(r.exp * 100).toFixed(2)}%</td>
+      <td class="r num ${r.diff > 0 ? '' : ''}">${r.diff > 0 ? '+' : ''}${(r.diff * 100).toFixed(2)} pp</td><td class="r num">${r.z.toFixed(2)}</td><td>${r.z > 1.96 ? '<span class="pill ' + (r.diff > 0 ? 'serious' : 'warning') + '">' + (r.diff > 0 ? '▲ Over-represented' : '▼ Under-represented') + '</span>' : ''}</td></tr>`).join('')}</tbody>`;
+  $('benTable').querySelectorAll('tr.clickable').forEach(tr => tr.onclick = () => {
+    const d = +tr.dataset.d;
+    checks.push({ key: 'ben' + d, title: `Amounts starting with ${d}`, ref: 'From Benford first-digit test', sev: 'warning', rows: amts.filter(e => firstDigit(e.amt) === d) });
+    const c = checks[checks.length - 1]; c.amt = c.rows.reduce((s, e) => s + e.amt, 0);
+    state.checkKey = c.key; state.checkPage = 0; switchView('checks'); renderChecks();
+    checks = checks.filter(x => !x.key.startsWith('ben') || x.key === c.key);
+  });
+}
+
+/* ---------- ENTRIES ---------- */
+function renderEntries() {
+  const q = $('entSearch').value.trim().toLowerCase();
+  const list = q ? filtered.filter(e => (e.ledger + ' ' + e.vno + ' ' + e.narr + ' ' + e.vtype + ' ' + e.group + ' ' + e.party + ' ' + e.amt).toLowerCase().includes(q)) : filtered;
+  state.entList = list;
+  entryTable('entTable', 'entPager', list, state.entPage, p => { state.entPage = p; renderEntries(); });
+}
+function exportEntries() { exportRows('entries.csv', state.entList || filtered); }
+
+/* ---------- shared table ---------- */
+function entryTable(tid, pid, list, page, go, note) {
+  const pages = Math.max(1, Math.ceil(list.length / PAGE)); page = Math.min(page, pages - 1);
+  const slice = list.slice(page * PAGE, (page + 1) * PAGE);
+  $(tid).innerHTML = `<thead><tr><th>Date</th><th>Voucher</th>${mapping.vtype ? '<th>Type</th>' : ''}<th>Ledger</th>${mapping.group ? '<th>Group</th>' : ''}<th>Narration</th><th class="r">Debit</th><th class="r">Credit</th>${note ? '<th>Note</th>' : ''}</tr></thead>
+    <tbody>${slice.length ? slice.map(e => `<tr><td class="num">${fmtDate(e.date)} <span style="color:var(--text-muted);font-size:11px">${DAYS[e.date.getDay()]}</span></td><td class="num">${esc(e.vno)}</td>${mapping.vtype ? `<td><span class="tag">${esc(e.vtype)}</span></td>` : ''}
+      <td><a href="#" data-l="${esc(e.ledger)}" style="color:var(--accent);text-decoration:none">${esc(e.ledger)}</a></td>${mapping.group ? `<td style="color:var(--text-secondary)">${esc(e.group)}</td>` : ''}<td class="narr">${esc(e.narr)}</td>
+      <td class="r num">${e.dr ? nf2.format(e.dr) : ''}</td><td class="r num">${e.cr ? nf2.format(e.cr) : ''}</td>${note ? `<td class="num" style="color:var(--critical)">${esc(e._note || '')}</td>` : ''}</tr>`).join('')
+      : `<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--text-secondary)">No entries</td></tr>`}</tbody>`;
+  $(tid).querySelectorAll('a[data-l]').forEach(a => a.onclick = ev => { ev.preventDefault(); openLedger(a.dataset.l); });
+  pager(pid, page, pages, list.length, go);
+}
+function pager(id, page, pages, total, go) {
+  const el = $(id);
+  if (total <= PAGE) { el.innerHTML = total ? `${nf0.format(total)} entries` : ''; return; }
+  el.innerHTML = `Showing ${nf0.format(page * PAGE + 1)}–${nf0.format(Math.min((page + 1) * PAGE, total))} of ${nf0.format(total)}
+    <button class="btn small" ${page === 0 ? 'disabled' : ''} data-p="${page - 1}">‹ Prev</button><span>Page ${page + 1} / ${pages}</span><button class="btn small" ${page >= pages - 1 ? 'disabled' : ''} data-p="${page + 1}">Next ›</button>`;
+  el.querySelectorAll('button[data-p]').forEach(b => b.onclick = () => go(+b.dataset.p));
+}
+
+/* ---------- export ---------- */
+function exportRows(name, rows) { downloadCSV(name, [['Date', 'Voucher', 'Type', 'Ledger', 'Group', 'Narration', 'Debit', 'Credit'], ...rows.map(e => [fmtDate(e.date), e.vno, e.vtype, e.ledger, e.group, e.narr, e.dr.toFixed(2), e.cr.toFixed(2)])]); }
+function downloadCSV(name, rows) {
+  const csv = rows.map(r => r.map(v => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- navigation ---------- */
+const TITLES = { overview: ['Overview', 'Summary of the filtered ledger'], tb: ['Trial balance', 'Ledger-wise debits, credits and closing balances'], ledger: ['Ledger view', 'Drill down into any account'], checks: ['Audit checks', 'Automated red-flag tests · click a card to see the entries'], benford: ["Benford's law", 'Digit analysis to spot unusual amount patterns'], entries: ['All entries', 'Search and export every posting'] };
+function switchView(v) {
+  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
+  $('pageTitle').textContent = TITLES[v][0]; $('pageSub').textContent = entries.length ? TITLES[v][1] : 'Load a ledger to begin';
+  Object.values(charts).forEach(c => c.resize());
+}
+
+/* ---------- sample data ---------- */
+function loadSample() {
+  closeModal('srcModal');
+  let seed = 42; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const amt = (lo, hi) => Math.round(lo * Math.exp(rnd() * Math.log(hi / lo)) * 100) / 100;
+  const debtors = ['Sri Lakshmi Traders', 'Venkateswara Agencies', 'Ramesh & Co', 'Sai Krishna Stores', 'Annapurna Enterprises'];
+  const creditors = ['Bharat Suppliers', 'Godavari Distributors', 'Coastal Packaging', 'Srinivasa Steels'];
+  const G = { 'Cash': 'Cash-in-Hand', 'SBI Current A/c': 'Bank Accounts', 'HDFC Bank OD': 'Bank OD A/c', 'Sales @18%': 'Sales Accounts', 'Purchase @18%': 'Purchase Accounts', 'Output CGST': 'Duties & Taxes', 'Output SGST': 'Duties & Taxes', 'Input CGST': 'Duties & Taxes', 'Input SGST': 'Duties & Taxes', 'Salaries': 'Indirect Expenses', 'Rent': 'Indirect Expenses', 'Electricity Charges': 'Indirect Expenses', 'Travelling Expenses': 'Indirect Expenses', 'Repairs & Maintenance': 'Indirect Expenses', 'Office Expenses': 'Indirect Expenses', 'TDS Payable': 'Duties & Taxes', 'Director Loan - K. Rao': 'Unsecured Loans', 'Suspense A/c': 'Suspense A/c', 'Bank Charges': 'Indirect Expenses', 'Interest Received': 'Indirect Incomes' };
+  debtors.forEach(d => G[d] = 'Sundry Debtors'); creditors.forEach(c => G[c] = 'Sundry Creditors');
+  const rows = []; let vno = { Sales: 0, Purchase: 0, Payment: 0, Receipt: 0, Journal: 0, Contra: 0 };
+  const add = (date, type, lines, narr) => { const no = type.slice(0, 3).toUpperCase() + '/' + String(++vno[type]).padStart(4, '0'); lines.forEach(([l, dr, cr]) => rows.push({ 'Date': fmtDate(date), 'Voucher No': no, 'Voucher Type': type, 'Ledger': l, 'Group': G[l], 'Debit': dr ? dr.toFixed(2) : '', 'Credit': cr ? cr.toFixed(2) : '', 'Narration': narr })); };
+  const start = new Date(2025, 3, 1);
+  for (let day = 0; day < 365; day++) {
+    const d = new Date(start.getTime() + day * 864e5);
+    const wk = d.getDay(); if (wk === 0 && rnd() > 0.04) continue;
+    const n = wk === 6 ? 1 : 2 + Math.floor(rnd() * 4);
+    for (let k = 0; k < n; k++) {
+      const r = rnd();
+      if (r < 0.32) { const p = pick(debtors), b = amt(8000, 260000), g = Math.round(b * 0.09 * 100) / 100; add(d, 'Sales', [[p, b + 2 * g, 0], ['Sales @18%', 0, b], ['Output CGST', 0, g], ['Output SGST', 0, g]], 'Being goods sold to ' + p + ' vide inv ' + Math.floor(rnd() * 900 + 100)); }
+      else if (r < 0.55) { const p = pick(creditors), b = amt(6000, 210000), g = Math.round(b * 0.09 * 100) / 100; add(d, 'Purchase', [['Purchase @18%', b, 0], ['Input CGST', g, 0], ['Input SGST', g, 0], [p, 0, b + 2 * g]], 'Being goods purchased from ' + p + ' bill no ' + Math.floor(rnd() * 9000 + 1000)); }
+      else if (r < 0.72) { const p = pick(debtors), a = amt(10000, 300000); add(d, 'Receipt', [['SBI Current A/c', a, 0], [p, 0, a]], 'Being amount received from ' + p + ' by NEFT'); }
+      else if (r < 0.86) { const p = pick(creditors), a = amt(10000, 250000); add(d, 'Payment', [[p, a, 0], ['SBI Current A/c', 0, a]], 'Being payment made to ' + p + ' via RTGS'); }
+      else if (r < 0.96) { const e = pick(['Travelling Expenses', 'Repairs & Maintenance', 'Office Expenses', 'Electricity Charges']), a = rnd() < 0.15 ? Math.round(amt(11, 45)) * 1000 : amt(300, 9500); add(d, 'Payment', [[e, a, 0], ['Cash', 0, a]], rnd() < 0.12 ? '' : 'Being ' + e.toLowerCase() + ' paid in cash'); }
+      else { const a = Math.round(amt(5, 40)) * 10000; add(d, 'Contra', [['Cash', a, 0], ['SBI Current A/c', 0, a]], 'Cash withdrawn from bank for office use'); }
+    }
+    if (d.getDate() === 1) { add(d, 'Payment', [['Rent', 85000, 0], ['TDS Payable', 0, 8500], ['SBI Current A/c', 0, 76500]], 'Being rent paid for the month'); }
+    if (d.getDate() === 30 || (d.getMonth() === 1 && d.getDate() === 28)) { add(d, 'Payment', [['Salaries', 412000, 0], ['SBI Current A/c', 0, 412000]], 'Being salaries paid for ' + MONTHS[d.getMonth()]); }
+    if (d.getDate() === 25) { const bc = amt(150, 900); add(d, 'Payment', [['Bank Charges', bc, 0], ['SBI Current A/c', 0, bc]], 'Bank charges debited by bank'); }
+  }
+  // planted exceptions for the demo
+  add(new Date(2025, 6, 14), 'Receipt', [['Cash', 350000, 0], ['Venkateswara Agencies', 0, 350000]], 'Being cash received from party');
+  add(new Date(2025, 9, 5), 'Payment', [['Repairs & Maintenance', 48000, 0], ['Cash', 0, 48000]], 'Repairs');
+  add(new Date(2025, 10, 9), 'Journal', [['Director Loan - K. Rao', 500000, 0], ['Suspense A/c', 0, 500000]], 'Adjustment entry as per director instruction');
+  add(new Date(2026, 2, 30), 'Journal', [['Sri Lakshmi Traders', 1500000, 0], ['Sales @18%', 0, 1500000]], 'Sales booked, invoice to follow');
+  add(new Date(2026, 2, 31), 'Journal', [['Suspense A/c', 275000, 0], ['Interest Received', 0, 270000]], 'Year end adjustment');
+  add(new Date(2025, 11, 12), 'Payment', [['Coastal Packaging', 118000, 0], ['SBI Current A/c', 0, 118000]], 'Being payment made to Coastal Packaging via RTGS');
+  add(new Date(2025, 11, 12), 'Payment', [['Coastal Packaging', 118000, 0], ['SBI Current A/c', 0, 118000]], 'Being payment made to Coastal Packaging via RTGS');
+  ingestSample(rows);
+}
+function ingestSample(rows) {
+  raw = rows; headers = Object.keys(rows[0]); sourceLabel = 'Sample ledger · FY 2025-26';
+  mapping = guessMapping(headers); run();
+}
+
+/* ---------- theme ---------- */
+function applyTheme(t) { if (t) document.documentElement.setAttribute('data-theme', t); else document.documentElement.removeAttribute('data-theme'); if (entries.length) renderAll(); }
+$('themeBtn').onclick = () => { const cur = document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); const nt = cur === 'dark' ? 'light' : 'dark'; store.set('theme', nt); applyTheme(nt); };
+
+/* ---------- wire up ---------- */
+document.querySelectorAll('.nav button').forEach(b => b.onclick = () => switchView(b.dataset.view));
+['fFrom', 'fTo', 'fType', 'fGroup'].forEach(id => $(id).onchange = applyFilters);
+$('fReset').onclick = () => { if (!entries.length) return; $('fFrom').value = isoDate(entries[0].date); $('fTo').value = isoDate(entries[entries.length - 1].date); $('fType').value = ''; $('fGroup').value = ''; applyFilters(); };
+['tCash', 'tReceipt', 'tRound', 'tHigh', 'tYE'].forEach(id => { $(id).value = store.get(id, $(id).value); $(id).onchange = () => { store.set(id, $(id).value); computeChecks(); renderChecks(); renderOverview(); }; });
+$('tbBy').onchange = renderTB; $('tbSearch').oninput = renderTB;
+$('entSearch').oninput = () => { state.entPage = 0; renderEntries(); };
+$('ledgerPick').onchange = () => { const v = $('ledgerPick').value; if (entries.some(e => e.ledger === v)) { state.ledger = v; state.ledPage = 0; renderLedger(); } };
+$('sourceBtn').onclick = openSource; $('printBtn').onclick = () => window.print();
+$('srcFile').onchange = e => loadFile(e.target.files[0]);
+document.querySelectorAll('.overlay').forEach(o => o.onclick = e => { if (e.target === o) o.classList.remove('show'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.overlay').forEach(o => o.classList.remove('show')); });
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => Object.values(charts).forEach(c => c.resize()), 150); });
+
+applyTheme(store.get('theme', null));
+const startUrl = DEFAULT_DATA_URL || '';
+if (startUrl) loadUrl(startUrl);
+</script>
+</body>
+</html>
