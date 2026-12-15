@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinStatements · Schedule III Financial Statements</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f4f5f7; --surface: #fff; --surface-2: #f8f9fb; --border: #e4e7ec;
+  --text: #191919; --text-2: #5f6673; --muted: #8a909c;
+  --accent: #1b64be; --accent-soft: #e8f1fc; --sidebar: #0f1b2d; --side-text: #aab4c3;
+  --good: #0aac23; --good-text: #006c10; --warning: #fbb315; --critical: #dc3c3d;
+  --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 13.5px; }
+button { font: inherit; cursor: pointer; } input, select, textarea { font: inherit; color: inherit; }
+.app { display: grid; grid-template-columns: 228px 1fr; min-height: 100vh; }
+.sidebar { background: var(--sidebar); color: var(--side-text); padding: 18px 12px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; overflow-y: auto; }
+.brand { color: #fff; font-weight: 700; font-size: 15.5px; padding: 4px 10px 18px; display: flex; gap: 10px; align-items: center; }
+.brand .logo { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg,#257de0,#6a4ce2); display: grid; place-items: center; font-size: 14px; }
+.brand small { display: block; font-weight: 400; font-size: 11px; color: var(--side-text); }
+.nav .sec { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: #6b7a90; padding: 14px 12px 6px; }
+.nav button { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; color: var(--side-text); padding: 9px 12px; border-radius: 8px; text-align: left; font-size: 13.5px; margin-bottom: 1px; }
+.nav button:hover { background: rgba(255,255,255,.06); color: #fff; }
+.nav button.active { background: rgba(255,255,255,.11); color: #fff; font-weight: 600; }
+.nav .ico { width: 18px; text-align: center; }
+.nav .badge { margin-left: auto; border-radius: 10px; font-size: 11px; padding: 1px 7px; font-weight: 600; background: var(--critical); color: #fff; }
+.nav .badge.ok { background: var(--good); }
+.side-foot { margin-top: auto; font-size: 11.5px; padding: 10px; line-height: 1.5; border-top: 1px solid rgba(255,255,255,.08); }
+.side-foot b { color: #fff; font-weight: 500; }
+.main { padding: 20px 26px 50px; min-width: 0; }
+.topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+.topbar h1 { font-size: 20px; margin: 0; } .topbar .sub { color: var(--text-2); font-size: 12.5px; margin-top: 2px; }
+.spacer { flex: 1; }
+.btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 7px 13px; border-radius: 8px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; box-shadow: var(--shadow); white-space: nowrap; }
+.btn:hover { border-color: var(--accent); } .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn.small { padding: 4px 9px; font-size: 12px; box-shadow: none; } .btn.danger { color: var(--critical); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); box-shadow: var(--shadow); }
+.seg button { border: 0; background: none; padding: 7px 12px; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+.seg button.on { background: var(--accent); color: #fff; }
+.field, .panel select, .panel input[type=text], .panel input[type=number], .panel input[type=date], .panel textarea { border: 1px solid var(--border); background: var(--surface-2); border-radius: 7px; padding: 6px 9px; font-size: 13px; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; box-shadow: var(--shadow); margin-bottom: 14px; min-width: 0; }
+.panel h3 { margin: 0 0 3px; font-size: 14.5px; } .panel .desc { font-size: 12px; color: var(--text-2); margin-bottom: 12px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 16px; }
+.form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); font-weight: 500; }
+.form-grid textarea { min-height: 70px; resize: vertical; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 15px; box-shadow: var(--shadow); }
+.kpi .label { font-size: 12px; color: var(--text-2); } .kpi .value { font-size: 20px; font-weight: 700; margin-top: 4px; }
+.kpi .foot { font-size: 11.5px; color: var(--muted); margin-top: 2px; } .kpi.bad .value { color: var(--critical); } .kpi.ok .value { color: var(--good-text); }
+.view { display: none; } .view.active { display: block; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.table-wrap { overflow: auto; border: 1px solid var(--border); border-radius: 10px; max-height: 66vh; }
+table.grid { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+table.grid th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); text-align: left; font-weight: 600; color: var(--text-2); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; padding: 8px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+table.grid td { padding: 5px 9px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+table.grid tr:hover td { background: var(--accent-soft); }
+table.grid .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.grid select { max-width: 330px; width: 100%; padding: 4px 6px; font-size: 12.5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+table.grid select.unmapped { border-color: var(--critical); background: #fff5f5; }
+table.grid input.sub { width: 100%; min-width: 160px; padding: 4px 6px; font-size: 12.5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.warn { color: #b5531f; font-size: 11.5px; } .tag { font-size: 11px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; color: var(--text-2); white-space: nowrap; }
+.banner { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; font-size: 13px; border: 1px solid; }
+.banner.ok { background: #eefbf0; border-color: #b6e8bf; color: var(--good-text); }
+.banner.bad { background: #fff3f3; border-color: #f6c5c5; color: #a12020; }
+.banner a { color: inherit; font-weight: 600; }
+.empty { text-align: center; padding: 60px 20px; color: var(--text-2); } .empty h2 { color: var(--text); margin-bottom: 6px; }
+.empty .actions { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+.check-list { list-style: none; padding: 0; margin: 0; } .check-list li { padding: 10px 4px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: flex-start; }
+.check-list .st { font-weight: 700; width: 18px; } .check-list .ok { color: var(--good-text); } .check-list .bad { color: var(--critical); } .check-list .wn { color: #b5531f; }
+.note-ctl { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: var(--surface); }
+.note-ctl summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.note-ctl textarea { width: 100%; min-height: 70px; margin-top: 8px; border: 1px solid var(--border); border-radius: 7px; padding: 7px; font-size: 12.5px; }
+
+/* ===== Paper (statement preview) ===== */
+.paper-wrap { overflow-x: auto; }
+.paper { background: #fff; color: #000; width: 794px; margin: 0 auto 18px; padding: 44px 46px 40px; box-shadow: 0 2px 12px rgba(0,0,0,.12); font-family: "Times New Roman", Georgia, serif; font-size: 12.5px; line-height: 1.32; }
+.paper .co { text-align: center; font-weight: 700; font-size: 15px; text-transform: uppercase; }
+.paper .cin { text-align: center; font-size: 11px; margin-top: 2px; }
+.paper .ttl { text-align: center; font-weight: 700; font-size: 13.5px; margin-top: 8px; }
+.paper .unit { text-align: right; font-size: 11px; font-style: italic; margin: 6px 0 4px; }
+.fs { width: 100%; border-collapse: collapse; }
+.fs th { border-top: 1.2px solid #000; border-bottom: 1.2px solid #000; padding: 5px 6px; font-weight: 700; text-align: right; vertical-align: bottom; font-size: 12px; }
+.fs th:first-child { text-align: left; } .fs th.nt, .fs td.nt { text-align: center; width: 52px; }
+.fs td { padding: 2.2px 6px; vertical-align: top; } .fs td.v { text-align: right; width: 118px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fs tr.h1 td { font-weight: 700; padding-top: 9px; } .fs tr.h2 td { font-weight: 700; padding-top: 6px; } .fs tr.h3 td { padding-top: 3px; }
+.fs tr.b td { font-weight: 700; }
+.fs tr.tot td.v { border-top: 1px solid #000; border-bottom: 1px solid #000; font-weight: 700; }
+.fs tr.gt td { font-weight: 700; } .fs tr.gt td.v { border-top: 1px solid #000; border-bottom: 3px double #000; }
+.fs tr.sum td.v { border-top: 1px solid #000; }
+.fs tr.blank td { height: 8px; } .fs tr.it td { font-style: italic; }
+.fs tr.ldg td { font-size: 11px; color: #333; } .fs tr.ldg td:first-child { padding-left: 30px; }
+.fs td.i1 { padding-left: 18px; } .fs td.i2 { padding-left: 32px; } .fs td.i3 { padding-left: 46px; }
+.paper .foot-note { font-size: 11.5px; margin-top: 10px; }
+.paper .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 22px; font-size: 11.8px; break-inside: avoid; }
+.paper .sign .r { text-align: left; } .paper .sign .gap { height: 34px; }
+.paper .note-block { margin-top: 14px; break-inside: avoid-page; }
+.paper .note-title { font-weight: 700; font-size: 12.8px; margin-bottom: 4px; }
+.paper .note-text { white-space: pre-wrap; font-size: 11.8px; margin-top: 5px; text-align: justify; }
+.paper .note-block .fs th { font-size: 11.5px; padding: 3px 6px; } .paper .note-block .fs td { padding: 1.6px 6px; }
+.fs.soce th, .fs.soce td.v { width: auto; font-size: 11px; }
+
+/* modal + misc */
+.overlay { position: fixed; inset: 0; background: rgba(15,27,45,.55); display: none; place-items: center; z-index: 50; padding: 20px; }
+.overlay.show { display: grid; }
+.modal { background: var(--surface); border-radius: 14px; width: min(680px, 100%); max-height: 90vh; overflow: auto; padding: 22px 24px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+.modal h2 { margin: 0 0 4px; font-size: 18px; } .modal .sub { color: var(--text-2); font-size: 13px; margin-bottom: 14px; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.note { font-size: 12px; color: var(--text-2); background: var(--surface-2); border: 1px dashed var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 10px; line-height: 1.5; }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--sidebar); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; display: none; z-index: 70; max-width: 460px; }
+#printArea { position: absolute; left: -10000px; top: 0; width: 186mm; background: #fff; }
+#printArea .paper { width: 186mm; padding: 0; margin: 0; box-shadow: none; }
+#printArea .pg { break-after: page; page-break-after: always; }
+#printArea .pg:last-child { break-after: auto; page-break-after: auto; }
+#printArea .fit { overflow: hidden; }
+#mm { position: absolute; left: -10000px; height: 100mm; width: 1px; }
+@page { size: A4 portrait; margin: 12mm; }
+@media print {
+  body { background: #fff; }
+  body > *:not(#printArea) { display: none !important; }
+  #printArea { position: static; left: 0; width: auto; }
+}
+@media (max-width: 860px) { .app { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; } .main { padding: 14px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="logo">FS</div><div>FinStatements<small>Schedule III · AS & Ind AS</small></div></div>
+    <nav class="nav" id="nav">
+      <div class="sec">Prepare</div>
+      <button data-v="setup" class="active"><span class="ico">⚙</span>Entity & settings</button>
+      <button data-v="map"><span class="ico">⇄</span>TB & mapping <span class="badge" id="bMap" style="display:none"></span></button>
+      <button data-v="adj"><span class="ico">±</span>Adjustments</button>
+      <button data-v="checks"><span class="ico">✓</span>Checks <span class="badge" id="bChk" style="display:none"></span></button>
+      <div class="sec">Statements</div>
+      <button data-v="bs"><span class="ico">▤</span>Balance sheet</button>
+      <button data-v="pl"><span class="ico">▥</span>Profit & loss</button>
+      <button data-v="cf"><span class="ico">↻</span>Cash flow</button>
+      <button data-v="soce" id="navSoce"><span class="ico">▦</span>Changes in equity</button>
+      <button data-v="notes"><span class="ico">¶</span>Notes</button>
+    </nav>
+    <div class="side-foot" id="sideInfo">No trial balance loaded</div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div><h1 id="pTitle">Entity & settings</h1><div class="sub" id="pSub"></div></div>
+      <div class="spacer"></div>
+      <div class="seg" id="fwSeg"><button data-fw="AS">AS · Div I</button><button data-fw="IND">Ind AS · Div II</button></div>
+      <select class="field" id="printWhich" title="What to print">
+        <option value="all">Print: full set</option><option value="bs">Balance sheet</option><option value="pl">Profit & loss</option><option value="cf">Cash flow</option><option value="soce">Changes in equity</option><option value="notes">Notes</option>
+      </select>
+      <button class="btn" id="printBtn">⎙ PDF / Print</button>
+      <button class="btn" id="xlsBtn">⤓ Excel</button>
+      <button class="btn" id="saveBtn" title="Save project file">💾 Save</button>
+      <button class="btn" id="openBtn" title="Open project file">📂 Open</button>
+      <input type="file" id="openFile" accept=".json" style="display:none">
+    </div>
+
+    <!-- SETUP -->
+    <section class="view active" id="v-setup">
+      <div class="panel" id="startPanel">
+        <h3>Start</h3><div class="desc">Import a trial balance with current year and previous year closing balances (Tally / Excel / CSV), or try the sample.</div>
+        <div class="toolbar"><button class="btn primary" onclick="$('tbFile').click()">⇪ Import trial balance</button><button class="btn" onclick="loadSample()">▶ Load sample TB</button><button class="btn danger" onclick="newProject()">✕ New project</button>
+          <input type="file" id="tbFile" accept=".csv,.xlsx,.xls" style="display:none"></div>
+        <div class="note">Files are read inside your browser only. Nothing is uploaded, so this is safe for client data even when the page is hosted on GitHub Pages. Your work auto-saves on this computer. Use 💾 Save for a backup file.</div>
+      </div>
+      <div class="panel"><h3>Entity</h3><div class="desc">Shown on every statement</div>
+        <div class="form-grid">
+          <label>Company name<input type="text" data-e="name"></label>
+          <label>CIN<input type="text" data-e="cin"></label>
+          <label>Current year end<input type="date" data-e="fyEnd"></label>
+          <label>Previous year end<input type="date" data-e="pyEnd"></label>
+          <label>Amounts in<select data-e="unit"><option value="rupees">₹ (rupees)</option><option value="thousands">₹ thousands</option><option value="lakhs">₹ lakhs</option><option value="millions">₹ millions</option><option value="crores">₹ crores</option></select></label>
+          <label>Decimals<select data-e="dec"><option value="0">0</option><option value="2">2</option></select></label>
+          <label>Weighted avg equity shares – CY<input type="number" data-e="sharesCY"></label>
+          <label>Weighted avg equity shares – PY<input type="number" data-e="sharesPY"></label>
+          <label>Face value per share (₹)<input type="number" data-e="fv"></label>
+          <label>Dilutive potential shares – CY<input type="number" data-e="dilCY"></label>
+        </div>
+      </div>
+      <div class="panel"><h3>Signatures</h3><div class="desc">Printed below each statement</div>
+        <div class="form-grid">
+          <label>Audit firm<input type="text" data-e="firm"></label>
+          <label>Firm registration no.<input type="text" data-e="frn"></label>
+          <label>Partner<input type="text" data-e="partner"></label>
+          <label>Membership no.<input type="text" data-e="mno"></label>
+          <label>UDIN<input type="text" data-e="udin"></label>
+          <label>Director 1 (name, DIN)<input type="text" data-e="dir1"></label>
+          <label>Director 2 (name, DIN)<input type="text" data-e="dir2"></label>
+          <label>CFO / Company secretary<input type="text" data-e="cfo"></label>
+          <label>Place<input type="text" data-e="place"></label>
+          <label>Date of signing<input type="date" data-e="signDate"></label>
+        </div>
+      </div>
+      <div class="panel"><h3>Notes 1 & 2 · Corporate information and accounting policies</h3><div class="desc">Edit freely. Leave blank to use the standard text for the selected framework.</div>
+        <div class="form-grid" style="grid-template-columns:1fr">
+          <label>Note 1 – Corporate information<textarea data-e="note1" rows="3"></textarea></label>
+          <label>Note 2 – Significant accounting policies<textarea data-e="note2" rows="9"></textarea></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAPPING -->
+    <section class="view" id="v-map">
+      <div class="kpis" id="mapKpis"></div>
+      <div class="panel">
+        <div class="toolbar">
+          <input class="field" id="mSearch" placeholder="Search ledger / group…" style="width:220px">
+          <select class="field" id="mFilter"><option value="all">All ledgers</option><option value="unmapped">Unmapped only</option><option value="warn">Sign warnings</option><option value="bs">Balance sheet heads</option><option value="pl">P&L heads</option></select>
+          <select class="field" id="mHeadFilter"><option value="">Any head</option></select>
+          <span class="spacer"></span>
+          <button class="btn small" onclick="autoMapAll(false)">✨ Auto-map unmapped</button>
+          <button class="btn small" onclick="if(confirm('Re-run auto-mapping on ALL ledgers? Manual mappings will be overwritten.'))autoMapAll(true)">↺ Re-map all</button>
+          <button class="btn small" onclick="exportMapping()">⤓ Mapping</button>
+          <button class="btn small" onclick="$('mapFile').click()">⇪ Import mapping</button><input type="file" id="mapFile" accept=".json" style="display:none">
+          <button class="btn small" onclick="addLedgerPrompt()">＋ Ledger</button>
+        </div>
+        <div class="toolbar" id="bulkBar" style="display:none;background:var(--accent-soft);padding:8px;border-radius:8px">
+          <b id="bulkCount"></b> selected → <select class="field" id="bulkHead" style="max-width:360px"></select>
+          <input class="field" id="bulkSub" placeholder="Note sub-group (optional)" list="subList" style="width:220px">
+          <button class="btn small primary" onclick="applyBulk()">Apply</button><button class="btn small" onclick="clearSel()">Clear</button>
+        </div>
+        <div class="table-wrap"><table class="grid" id="mapTable"></table></div>
+        <datalist id="subList"></datalist>
+        <div class="note">Head = Schedule III line item. <b>Note sub-group</b> = the line shown inside the note (e.g. "Secured – Term loans from banks"). Ledgers with the same sub-group are added together. Leave it blank to show the ledger name. Mappings are remembered by ledger name for your next client or next year.</div>
+      </div>
+    </section>
+
+    <!-- ADJUSTMENTS -->
+    <section class="view" id="v-adj">
+      <div class="panel"><h3>Adjustment journals</h3><div class="desc">Post year-end entries without changing the TB: closing stock, depreciation, provisions, tax, reclassifications. A new ledger name creates a ledger that you then map.</div>
+        <div class="toolbar">
+          <b style="font-size:12px;color:var(--text-2)">Quick templates:</b>
+          <button class="btn small" onclick="tplAdj('Closing Stock','Closing Stock (P&L)','Closing stock as at year end')">Closing stock</button>
+          <button class="btn small" onclick="tplAdj('Depreciation','Accumulated Depreciation','Depreciation for the year')">Depreciation</button>
+          <button class="btn small" onclick="tplAdj('Current Tax','Provision for Income Tax','Provision for current tax')">Current tax</button>
+          <button class="btn small" onclick="tplAdj('Deferred Tax','Deferred Tax Liability','Deferred tax for the year')">Deferred tax</button>
+          <button class="btn small" onclick="tplAdj('Audit Fees','Audit Fees Payable','Provision for audit fees')">Audit fees</button>
+        </div>
+        <div class="form-grid" style="grid-template-columns: 110px 1fr 1fr 150px 1.4fr auto; align-items:end">
+          <label>Year<select class="field" id="aP"><option value="cy">Current</option><option value="py">Previous</option></select></label>
+          <label>Debit ledger<input class="field" id="aDr" list="ledgerNames"></label>
+          <label>Credit ledger<input class="field" id="aCr" list="ledgerNames"></label>
+          <label>Amount ₹<input class="field" id="aAmt" type="number" step="0.01"></label>
+          <label>Narration<input class="field" id="aNarr"></label>
+          <button class="btn primary" onclick="addAdj()">Post</button>
+        </div>
+        <datalist id="ledgerNames"></datalist>
+        <div class="table-wrap" style="margin-top:12px"><table class="grid" id="adjTable"></table></div>
+      </div>
+    </section>
+
+    <!-- CHECKS -->
+    <section class="view" id="v-checks"><div class="panel"><h3>Validation</h3><div class="desc">Resolve every red item before finalising</div><ul class="check-list" id="checkList"></ul></div></section>
+
+    <section class="view" id="v-bs"><div id="bsBanner"></div><div class="paper-wrap" id="bsOut"></div></section>
+    <section class="view" id="v-pl"><div id="plBanner"></div><div class="paper-wrap" id="plOut"></div></section>
+    <section class="view" id="v-cf"><div id="cfBanner"></div><div class="paper-wrap" id="cfOut"></div></section>
+    <section class="view" id="v-soce"><div class="paper-wrap" id="soceOut"></div></section>
+    <section class="view" id="v-notes">
+      <div class="panel"><h3>Note settings</h3><div class="desc">For each note, choose whether to list individual ledgers under each sub-group, and add disclosure text (security details, terms of repayment, authorised capital, ageing schedules, MSME details, and so on).</div><div id="noteCtl"></div></div>
+      <div class="paper-wrap" id="notesOut"></div>
+    </section>
+
+    <div id="emptyMsg" class="empty" style="display:none"><h2>No trial balance yet</h2><div>Import a TB or load the sample to see statements.</div>
+      <div class="actions"><button class="btn primary" onclick="$('tbFile').click()">⇪ Import trial balance</button><button class="btn" onclick="loadSample()">▶ Load sample TB</button></div></div>
+  </main>
+</div>
+
+<!-- import mapping modal -->
+<div class="overlay" id="colModal"><div class="modal">
+  <h2>Match the trial balance columns</h2>
+  <div class="sub">Pick either Debit + Credit columns, or one balance column per year. Balances like "1,23,456.00 Dr" or "(5,000)" are understood.</div>
+  <div class="form-grid" id="colGrid"></div>
+  <label style="display:flex;gap:6px;align-items:center;margin-top:12px;font-size:12.5px"><input type="checkbox" id="posCr"> In single balance columns, a positive number means <b>Credit</b> (default: Debit)</label>
+  <div class="note">Use a <b>ledger-wise</b> TB. In Tally: Display → Trial Balance → Alt+F5 (Detailed) and Ctrl+B (Show ledgers only), then export. If group totals are also exported, they get counted twice and the TB won't tally.</div>
+  <div class="modal-foot"><button class="btn" onclick="closeM('colModal')">Cancel</button><button class="btn primary" onclick="applyCols()">Import</button></div>
+</div></div>
+
+<div id="printArea"></div><div id="mm"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   FinStatements — Schedule III (Division I: AS, Division II: Ind AS)
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k, d) { try { const v = localStorage.getItem('fs_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('fs_' + k, JSON.stringify(v)); } catch {} } };
+function toast(m, ms = 4200) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', ms); }
+function closeM(id) { $(id).classList.remove('show'); }
+
+/* ---------------- HEAD MASTER ----------------
+   side: A asset, L liability, E equity, I income, X expense, T tax, O OCI, OT OCI-tax, Z excluded
+   cf: cash flow role for balance sheet heads */
+const HEADS = [
+  ['EQ_SC', 'Equity', 'E', 'Share capital', 'eq'],
+  ['EQ_SAP', 'Equity', 'E', 'Share application money pending allotment', 'eq'],
+  ['EQ_MSW', 'Equity', 'E', 'Money received against share warrants', 'eq'],
+  ['RS_SEC', 'Equity', 'E', 'Reserves – Securities premium', 'eq'],
+  ['RS_GEN', 'Equity', 'E', 'Reserves – General reserve', 'eq'],
+  ['RS_CAP', 'Equity', 'E', 'Reserves – Capital reserve', 'eq'],
+  ['RS_OTH', 'Equity', 'E', 'Reserves – Other reserves', 'eq'],
+  ['RS_PL', 'Equity', 'E', 'Surplus / retained earnings (P&L a/c, dividends, transfers)', 'eq'],
+  ['RS_OCI', 'Equity', 'E', 'OCI reserve (Ind AS)', 'eq'],
+  ['NCL_BOR', 'Non-current liabilities', 'L', 'Long-term borrowings', 'fin'],
+  ['NCL_LEASE', 'Non-current liabilities', 'L', 'Lease liabilities – non-current', 'fin'],
+  ['NCL_OFL', 'Non-current liabilities', 'L', 'Other non-current financial liabilities', 'wc'],
+  ['NCL_PROV', 'Non-current liabilities', 'L', 'Long-term provisions (gratuity, leave)', 'wc'],
+  ['NCL_DTL', 'Non-current liabilities', 'L', 'Deferred tax liabilities (net)', 'tax'],
+  ['NCL_OTH', 'Non-current liabilities', 'L', 'Other non-current liabilities', 'wc'],
+  ['CL_BOR', 'Current liabilities', 'L', 'Short-term borrowings (CC/OD, current maturities)', 'fin'],
+  ['CL_LEASE', 'Current liabilities', 'L', 'Lease liabilities – current', 'fin'],
+  ['CL_TP_MSME', 'Current liabilities', 'L', 'Trade payables – micro & small enterprises', 'wc'],
+  ['CL_TP_OTH', 'Current liabilities', 'L', 'Trade payables – others', 'wc'],
+  ['CL_OFL', 'Current liabilities', 'L', 'Other current financial liabilities (interest accrued, capex creditors, employee dues)', 'wc'],
+  ['CL_OCL', 'Current liabilities', 'L', 'Other current liabilities (statutory dues, customer advances)', 'wc'],
+  ['CL_PROV', 'Current liabilities', 'L', 'Short-term provisions', 'wc'],
+  ['CL_CTL', 'Current liabilities', 'L', 'Provision for tax / current tax liabilities', 'tax'],
+  ['NCA_PPE', 'Non-current assets', 'A', 'Property, plant & equipment (incl. accumulated depreciation)', 'capex'],
+  ['NCA_CWIP', 'Non-current assets', 'A', 'Capital work-in-progress', 'capex'],
+  ['NCA_INVP', 'Non-current assets', 'A', 'Investment property', 'capex'],
+  ['NCA_GW', 'Non-current assets', 'A', 'Goodwill', 'capex'],
+  ['NCA_INT', 'Non-current assets', 'A', 'Intangible assets (incl. accumulated amortisation)', 'capex'],
+  ['NCA_IAUD', 'Non-current assets', 'A', 'Intangible assets under development', 'capex'],
+  ['NCA_INV', 'Non-current assets', 'A', 'Non-current investments', 'inv'],
+  ['NCA_LOAN', 'Non-current assets', 'A', 'Long-term loans', 'invo'],
+  ['NCA_OFA', 'Non-current assets', 'A', 'Other non-current financial assets (security deposits)', 'invo'],
+  ['NCA_DTA', 'Non-current assets', 'A', 'Deferred tax assets (net)', 'tax'],
+  ['NCA_OTH', 'Non-current assets', 'A', 'Other non-current assets (capital advances)', 'invo'],
+  ['CA_INV', 'Current assets', 'A', 'Current investments', 'inv'],
+  ['CA_STK', 'Current assets', 'A', 'Inventories (closing stock)', 'wc'],
+  ['CA_TR', 'Current assets', 'A', 'Trade receivables (incl. allowance for doubtful debts)', 'wc'],
+  ['CA_CASH', 'Current assets', 'A', 'Cash and cash equivalents', 'cash'],
+  ['CA_BANK', 'Current assets', 'A', 'Other bank balances (FDs > 3 months, margin money)', 'bank'],
+  ['CA_LOAN', 'Current assets', 'A', 'Short-term loans & advances', 'wc'],
+  ['CA_OFA', 'Current assets', 'A', 'Other current financial assets (interest accrued, other receivables)', 'wc'],
+  ['CA_CTA', 'Current assets', 'A', 'Advance tax, TDS receivable / current tax assets', 'tax'],
+  ['CA_OTH', 'Current assets', 'A', 'Other current assets (GST credit, prepaid)', 'wc'],
+  ['PL_REV', 'Income', 'I', 'Revenue from operations'],
+  ['PL_OI', 'Income', 'I', 'Other income'],
+  ['PL_MAT', 'Expenses', 'X', 'Cost of materials consumed'],
+  ['PL_PUR', 'Expenses', 'X', 'Purchases of stock-in-trade'],
+  ['PL_CHG', 'Expenses', 'X', 'Changes in inventories (opening stock Dr / closing stock Cr)'],
+  ['PL_EMP', 'Expenses', 'X', 'Employee benefits expense'],
+  ['PL_FIN', 'Expenses', 'X', 'Finance costs'],
+  ['PL_DEP', 'Expenses', 'X', 'Depreciation and amortisation expense'],
+  ['PL_OTH', 'Expenses', 'X', 'Other expenses'],
+  ['PL_EXC', 'Expenses', 'X', 'Exceptional items (loss Dr / gain Cr)'],
+  ['PL_EXT', 'Expenses', 'X', 'Extraordinary items (AS only)'],
+  ['PL_TAXC', 'Tax expense', 'T', 'Current tax'],
+  ['PL_TAXD', 'Tax expense', 'T', 'Deferred tax'],
+  ['PL_TAXP', 'Tax expense', 'T', 'Tax adjustments of earlier years'],
+  ['PL_OCINR', 'OCI (Ind AS)', 'O', 'OCI – items that will not be reclassified'],
+  ['PL_OCINRT', 'OCI (Ind AS)', 'OT', 'Income tax on OCI items not reclassified'],
+  ['PL_OCIR', 'OCI (Ind AS)', 'O', 'OCI – items that will be reclassified'],
+  ['PL_OCIRT', 'OCI (Ind AS)', 'OT', 'Income tax on OCI items reclassified'],
+  ['EXCL', 'Other', 'Z', 'Exclude from statements (review!)'],
+].map(([c, s, side, l, cf]) => ({ c, s, side, l, cf }));
+const H = Object.fromEntries(HEADS.map(h => [h.c, h]));
+const sgn = c => ['A', 'X', 'T'].includes(H[c]?.side) ? 1 : -1;
+const isBS = c => ['A', 'L', 'E'].includes(H[c]?.side);
+const RES = ['RS_SEC', 'RS_GEN', 'RS_CAP', 'RS_OTH', 'RS_PL', 'RS_OCI'];
+
+/* ---------------- PROJECT ---------------- */
+const blankEntity = () => ({ name: '', cin: '', fyEnd: '2026-03-31', pyEnd: '2025-03-31', unit: 'lakhs', dec: '2', sharesCY: '', sharesPY: '', fv: '10', dilCY: '', firm: '', frn: '', partner: '', mno: '', udin: '', dir1: '', dir2: '', cfo: '', place: '', signDate: '', note1: '', note2: '' });
+let proj = store.get('project', null) || { fw: 'AS', entity: blankEntity(), ledgers: [], adj: [], noteDetail: {}, noteText: {} };
+let seq = proj.ledgers.reduce((m, l) => Math.max(m, l.id), 0);
+let saveT; function save() { clearTimeout(saveT); saveT = setTimeout(() => store.set('project', proj), 300); }
+const mapLib = store.get('maplib', {});   // ledger name (lower) -> {head, sub}
+
+/* ---------------- AMOUNTS ---------------- */
+function parseAmt(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number') return v;
+  let s = String(v).trim(); if (!s) return 0;
+  let neg = false;
+  if (/^\(.*\)/.test(s)) { neg = true; }
+  if (/cr\.?\s*$/i.test(s)) neg = !neg;
+  s = s.replace(/[()₹,\s]|rs\.?|inr|dr\.?|cr\.?/gi, '');
+  if (s.startsWith('-')) { neg = !neg; s = s.slice(1); }
+  const n = parseFloat(s); return isNaN(n) ? 0 : (neg ? -n : n);
+}
+const UNITS = { rupees: [1, '₹'], thousands: [1e3, '₹ thousands'], lakhs: [1e5, '₹ lakhs'], millions: [1e6, '₹ millions'], crores: [1e7, '₹ crores'] };
+const unitDiv = () => UNITS[proj.entity.unit][0];
+const dec = () => +proj.entity.dec;
+const rnd = v => { const d = 10 ** dec(); return Math.round((v / unitDiv()) * d) / d; };
+function fmt(v) {
+  if (v === null || v === undefined || v === '') return '';
+  const x = rnd(v); if (Math.abs(x) < 1e-9) return '-';
+  const loc = ['thousands', 'millions'].includes(proj.entity.unit) ? 'en-US' : 'en-IN';
+  const s = Math.abs(x).toLocaleString(loc, { minimumFractionDigits: dec(), maximumFractionDigits: dec() });
+  return x < 0 ? '(' + s + ')' : s;
+}
+const fmtR = v => (v < 0 ? '(' : '') + Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (v < 0 ? ')' : '');
+const drcr = v => Math.abs(v) < 0.005 ? '–' : Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (v > 0 ? ' Dr' : ' Cr');
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const longDate = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-').map(Number); return d + ' ' + MON[m - 1] + ' ' + y; };
+
+/* ---------------- AUTO-MAPPING ---------------- */
+function autoMap(l) {
+  const n = l.name.toLowerCase(), g = (l.group || '').toLowerCase();
+  const bal = l.cy || l.py || 0, dr = bal > 0;
+  const isPL = /sales|purchase|incom|expens|revenue|direct|indirect/.test(g) && !/assets?\)|liabilit/.test(g);
+  const t = re => re.test(n);
+  // specials that depend on balance side or group
+  if (t(/deferred tax/)) return isPL || t(/expense|charge/) ? 'PL_TAXD' : (dr ? 'NCA_DTA' : 'NCL_DTL');
+  if (t(/provision for (income )?tax|income tax payable|tax payable \(income/)) return 'CL_CTL';
+  if (t(/current tax|income tax expense|^income tax$|tax expense/)) return isPL || dr ? 'PL_TAXC' : 'CL_CTL';
+  if (t(/earlier year|prior year tax|short provision|excess provision/)) return 'PL_TAXP';
+  if (t(/advance tax|tds receivable|tcs receivable|tax deducted at source|income tax refund|self.?assessment|mat credit/)) return 'CA_CTA';
+  if (t(/gratuity|leave encash|compensated absence/)) return (isPL || (dr && !/provision/.test(n))) ? 'PL_EMP' : 'NCL_PROV';
+  if (t(/opening stock/)) return 'PL_CHG';
+  if (t(/closing stock|stock.in.hand|inventor/)) return t(/p ?& ?l|p&l|profit/) || isPL ? 'PL_CHG' : 'CA_STK';
+  if (t(/interest accrued|accrued interest/)) return dr ? 'CA_OFA' : 'CL_OFL';
+  if (!isPL) {
+    const BSR = [
+      [/share capital|equity share|paid.?up capital|preference share capital/, 'EQ_SC'], [/share application/, 'EQ_SAP'], [/share warrant/, 'EQ_MSW'],
+[/profit ?(&|and) ?loss|^p ?& ?l a\/?c|surplus|retained earning|dividend paid|interim dividend|final dividend|transfer to (general )?reserve/, 'RS_PL'],
+      [/securities premium|share premium/, 'RS_SEC'], [/general reserve/, 'RS_GEN'], [/capital reserve/, 'RS_CAP'], [/oci reserve|other comprehensive/, 'RS_OCI'],
+      [/lease liabilit/, 'NCL_LEASE'], [/current maturit/, 'CL_BOR'],
+      [/cash credit|overdraft|\bod\b|\bcc\b|\bocc\b|working capital|packing credit|bill discounting/, 'CL_BOR'],
+      [/term loan|vehicle loan|car loan|loan from director|unsecured loan|secured loan|debenture|\becb\b|loan from (bank|nbfc|related)/, 'NCL_BOR'],
+      [/msme|micro|small enterprise/, 'CL_TP_MSME'],
+      [/accumulated amorti/, 'NCA_INT'], [/accumulated depreciation|acc\.? ?dep|provision for depreciation/, 'NCA_PPE'],
+      [/goodwill/, 'NCA_GW'], [/capital work|cwip/, 'NCA_CWIP'], [/under development/, 'NCA_IAUD'],
+      [/software|trade ?mark|patent|licen[cs]e|copyright|intangible/, g.includes('fixed') || g.includes('intangible') ? 'NCA_INT' : ''],
+      [/mutual fund|liquid fund/, 'CA_INV'], [/fixed deposit|\bfd\b|term deposit|margin money|recurring deposit/, 'CA_BANK'],
+      [/security deposit|rent deposit|electricity deposit|earnest money|\bemd\b/, 'NCA_OFA'], [/capital advance/, 'NCA_OTH'],
+      [/prepaid|gst input|input (c|s|i)?gst|input tax|gst credit|\bitc\b|gst receivable|balance with (gst|government|revenue)/, 'CA_OTH'],
+      [/staff advance|salary advance|advance to staff|loan to employee|imprest/, 'CA_LOAN'],
+      [/^cash$|cash.in.hand|petty cash|cash on hand|cash a\/?c/, 'CA_CASH'],
+      [/gst payable|output (c|s|i)?gst|tds payable|tcs payable|pf payable|esi payable|professional tax|statutory/, 'CL_OCL'],
+      [/advance from customer|customer advance|advance received/, 'CL_OCL'],
+      [/salary payable|wages payable|salaries payable|bonus payable|expenses payable|audit fee.*payable|outstanding expense|creditors for (capital|expenses)/, 'CL_OFL'],
+    ];
+    for (const [re, h] of BSR) if (h && re.test(n)) return h;
+    const GR = [
+      [/capital account|share capital/, 'EQ_SC'], [/reserves/, 'RS_OTH'],
+      [/bank o\.?c?c|bank od/, 'CL_BOR'], [/secured loan|unsecured loan|loans \(liab|borrowing/, 'NCL_BOR'],
+      [/sundry creditor|trade payable|creditor/, 'CL_TP_OTH'], [/duties|taxes/, dr ? 'CA_OTH' : 'CL_OCL'], [/provision/, 'CL_PROV'],
+      [/current liabilit/, 'CL_OCL'], [/fixed asset|property|plant/, 'NCA_PPE'], [/investment/, 'NCA_INV'], [/deposits \(asset/, 'NCA_OFA'],
+      [/loans ?(&|and) ?advances|loans \(asset/, 'CA_LOAN'], [/sundry debtor|trade receivable|debtor/, 'CA_TR'], [/cash.in.hand/, 'CA_CASH'],
+      [/bank account|^bank/, dr ? 'CA_CASH' : 'CL_BOR'], [/stock.in.hand/, 'CA_STK'], [/misc.*expenses \(asset/, 'NCA_OTH'], [/current asset/, 'CA_OTH'],
+      [/suspense|branch|division/, ''],
+    ];
+    for (const [re, h] of GR) if (re.test(g)) return h;
+    if (g) return '';
+  }
+  const PLR = [
+    [/raw material|material consumed|packing material/, 'PL_MAT'],
+    [/salar|wages|bonus|incentive|stipend|remuneration|provident|\bpf\b|\besi\b|staff welfare|employee|labour charges/, 'PL_EMP'],
+    [/depreciation|amorti[sz]ation/, 'PL_DEP'],
+    [/exceptional/, 'PL_EXC'], [/extraordinary/, 'PL_EXT'],
+    [/interest (received|income|on fd|on fixed|earned|on deposit)|dividend (received|income)|^dividend$|rent received|profit on sale|misc(ellaneous)? income|discount received|other income|commission received|foreign exchange gain|sundry balances written back/, 'PL_OI'],
+    [/interest|loan processing|finance charge|bill discounting charge|processing fee/, dr ? 'PL_FIN' : 'PL_OI'],
+    [/purchase/, 'PL_PUR'],
+    [/sales|revenue|turnover|service (income|charges)|job work|export incentive|scrap/, dr ? 'PL_OTH' : 'PL_REV'],
+  ];
+  for (const [re, h] of PLR) if (re.test(n)) return h;
+  if (/sales/.test(g)) return 'PL_REV';
+  if (/purchase/.test(g)) return 'PL_PUR';
+  if (/^direct incom/.test(g)) return 'PL_REV';
+  if (/incom/.test(g)) return 'PL_OI';
+  if (/expens/.test(g)) return 'PL_OTH';
+  return '';
+}
+function autoSub(l, h) {
+  const n = l.name.toLowerCase(); const t = re => re.test(n);
+  switch (h) {
+    case 'PL_EMP': return t(/pf|provident|esi|gratuity|superannuation|fund|nps/) ? 'Contribution to provident and other funds' : t(/welfare/) ? 'Staff welfare expenses' : 'Salaries, wages and bonus';
+    case 'PL_FIN': return t(/interest/) ? 'Interest expense' : 'Other borrowing costs';
+    case 'PL_DEP': return t(/amorti/) ? 'Amortisation of intangible assets' : 'Depreciation on property, plant and equipment';
+    case 'CA_CASH': return t(/cash/) && !t(/bank/) ? 'Cash on hand' : 'Balances with banks – in current accounts';
+    case 'CA_BANK': return 'Fixed deposits with maturity of more than 3 months';
+    case 'CL_OCL': return t(/advance/) ? 'Advances from customers' : 'Statutory dues payable';
+    case 'CL_OFL': return t(/salar|wage|bonus|employee/) ? 'Employee benefits payable' : t(/interest/) ? 'Interest accrued' : 'Expenses payable';
+    case 'CA_OTH': return t(/prepaid/) ? 'Prepaid expenses' : t(/gst|input|tax|government|itc/) ? 'Balances with government authorities' : '';
+    case 'CA_CTA': return 'Advance tax and TDS (net)';
+    case 'CL_CTL': return 'Provision for income tax';
+    case 'NCL_BOR': return t(/director/) ? 'Unsecured – Loans from directors' : t(/unsecured/) ? 'Unsecured loans' : t(/debenture/) ? 'Debentures' : 'Secured – Term loans from banks';
+    case 'CL_BOR': return t(/current maturit/) ? 'Current maturities of long-term borrowings' : t(/cash credit|overdraft|od|cc/) ? 'Secured – Cash credit / overdraft from banks' : '';
+    case 'CA_TR': return t(/provision|doubtful|allowance|impair/) ? 'Less: Allowance for doubtful debts' : 'Unsecured, considered good';
+    case 'NCA_PPE': case 'NCA_INT': return t(/accumulated|acc\.? ?dep|provision for dep/) ? (h === 'NCA_INT' ? 'Less: Accumulated amortisation' : 'Less: Accumulated depreciation') : '';
+    case 'PL_OTH':
+      return t(/audit/) ? 'Payment to auditors' : t(/power|electric|fuel|diesel/) ? 'Power and fuel' : t(/^rent|rent$|rent /) ? 'Rent' : t(/repair|maintenance/) ? 'Repairs and maintenance'
+        : t(/insurance/) ? 'Insurance' : t(/rates|taxes|fees|licen/) ? 'Rates and taxes' : t(/travel|conveyance/) ? 'Travelling and conveyance' : t(/advertis|promotion|marketing/) ? 'Advertisement and business promotion'
+        : t(/legal|professional|consult/) ? 'Legal and professional charges' : t(/freight|carriage|transport|cartage/) ? 'Freight and forwarding' : t(/bank charge/) ? 'Bank charges' : t(/csr|corporate social/) ? 'Corporate social responsibility' : '';
+    case 'PL_CHG': return t(/opening/) ? 'Inventories at the beginning of the year' : 'Less: Inventories at the end of the year';
+    case 'PL_OI': return t(/interest/) ? 'Interest income' : t(/dividend/) ? 'Dividend income' : '';
+    case 'RS_PL': return t(/dividend/) ? 'Less: Dividend paid' : t(/transfer/) ? 'Less: Transfer to general reserve' : t(/tax on dividend/) ? 'Less: Tax on dividend' : t(/profit|loss|surplus|retained|opening/) ? 'Balance at the beginning of the year' : '';
+  }
+  return '';
+}
+function mapOne(l, force) {
+  const lib = mapLib[l.name.toLowerCase()];
+  if (lib && !force) { l.head = lib.head; l.sub = lib.sub || ''; return; }
+  const h = autoMap(l); l.head = h; l.sub = h ? autoSub(l, h) : '';
+}
+function remember(l) { if (l.head) mapLib[l.name.toLowerCase()] = { head: l.head, sub: l.sub || '' }; store.set('maplib', mapLib); }
+function autoMapAll(all) { let n = 0; proj.ledgers.forEach(l => { if (all || !l.head) { const before = l.head; mapOne(l, all); if (l.head !== before) n++; } }); save(); renderAll(); toast(`${n} ledgers mapped`); }
+
+/* ---------------- TB IMPORT ---------------- */
+let impRows = [], impHdr = [];
+const COLS = [
+  ['ledger', 'Ledger / particulars *', [/^(ledger|particulars|account|account name|ledger name|name of ledger|gl name|head)$/i, /ledger|particular|account/i]],
+  ['group', 'Group / under', [/^(group|under|parent|primary group|account group|category)$/i, /group|under|parent/i]],
+  ['cyDr', 'Current year – Debit', [/^(closing )?(balance )?debit$|^dr$|cy.*(dr|debit)|current.*(dr|debit)|(dr|debit).*(cy|current|2026)/i]],
+  ['cyCr', 'Current year – Credit', [/^(closing )?(balance )?credit$|^cr$|cy.*(cr|credit)|current.*(cr|credit)|(cr|credit).*(cy|current|2026)/i]],
+  ['cyBal', 'Current year – Balance', [/^(closing balance|balance|cy|current year|cy balance|amount|net balance)$/i, /closing|current year|\bcy\b/i]],
+  ['pyDr', 'Previous year – Debit', [/py.*(dr|debit)|previous.*(dr|debit)|prior.*(dr|debit)|(dr|debit).*(py|previous|prior|2025)/i]],
+  ['pyCr', 'Previous year – Credit', [/py.*(cr|credit)|previous.*(cr|credit)|prior.*(cr|credit)|(cr|credit).*(py|previous|prior|2025)/i]],
+  ['pyBal', 'Previous year – Balance', [/^(py|previous year|prior year|py balance|opening balance py|previous year balance)$/i, /previous|prior|\bpy\b/i]],
+  ['ppyBal', 'Year before PY – Balance (optional, for PY cash flow)', [/ppy|year before|py-1|2024/i]],
+];
+function readTBFile(file) {
+  if (!file) return;
+  const done = (rows, hdr) => { impRows = rows; impHdr = hdr.filter(Boolean); openCols(); };
+  if (/\.xlsx?$/i.test(file.name)) {
+    const fr = new FileReader();
+    fr.onload = e => { try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+      let hi = rows.findIndex(r => r.filter(c => typeof c === 'string' && c.trim()).length >= 2 && r.some(c => /particular|ledger|account|debit|credit|balance|name/i.test(String(c))));
+      if (hi < 0) hi = 0;
+      let hdr = rows[hi].map((h, i) => String(h || '').trim() || 'Column ' + (i + 1));
+      // Tally style two-row header: "Closing Balance" over "Debit | Credit"
+      const nx = rows[hi + 1] || [];
+      if (nx.some(c => /^(debit|credit|dr|cr)$/i.test(String(c).trim()))) {
+        let last = ''; hdr = hdr.map((h, i) => { if (!/^Column/.test(h)) last = h; const s = String(nx[i] || '').trim(); return s ? (last ? last + ' ' : '') + s : h; }); hi++;
+      }
+      const seen = {}; hdr = hdr.map(h => seen[h] ? h + ' ' + (++seen[h]) : (seen[h] = 1, h));
+      done(rows.slice(hi + 1).map(r => Object.fromEntries(hdr.map((h, i) => [h, r[i]]))), hdr);
+    } catch (err) { toast('Could not read Excel: ' + err.message); } };
+    fr.readAsArrayBuffer(file);
+  } else Papa.parse(file, { header: true, skipEmptyLines: 'greedy', complete: r => done(r.data, r.meta.fields) });
+}
+function openCols() {
+  const used = new Set(), guess = {};
+  for (const [k, , res] of COLS) for (const re of res) { const h = impHdr.find(h => !used.has(h) && re.test(h.trim())); if (h) { guess[k] = h; used.add(h); break; } }
+  if (guess.cyDr && guess.cyCr) delete guess.cyBal;
+  if (guess.pyDr && guess.pyCr) delete guess.pyBal;
+  const opts = '<option value="">— none —</option>' + impHdr.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('');
+  $('colGrid').innerHTML = COLS.map(([k, l]) => `<label>${l}<select class="field" data-k="${k}">${opts}</select></label>`).join('');
+  $('colGrid').querySelectorAll('select').forEach(s => s.value = guess[s.dataset.k] || '');
+  $('colModal').classList.add('show');
+}
+function applyCols() {
+  const m = {}; $('colGrid').querySelectorAll('select').forEach(s => { if (s.value) m[s.dataset.k] = s.value; });
+  if (!m.ledger || !(m.cyDr || m.cyCr || m.cyBal)) { toast('Choose the ledger column and the current year amount column(s).'); return; }
+  const pc = $('posCr').checked ? -1 : 1;
+  const val = (r, d, c, b) => (m[d] || m[c]) ? (m[d] ? parseAmt(r[m[d]]) : 0) - (m[c] ? Math.abs(parseAmt(r[m[c]])) : 0) : (m[b] ? parseAmt(r[m[b]]) * pc : 0);
+  const out = [];
+  impRows.forEach(r => {
+    const name = String(r[m.ledger] ?? '').trim();
+    if (!name || /^(grand )?total$|^difference in|^opening balance$/i.test(name)) return;
+    const cy = val(r, 'cyDr', 'cyCr', 'cyBal'), py = val(r, 'pyDr', 'pyCr', 'pyBal'), ppy = m.ppyBal ? parseAmt(r[m.ppyBal]) * pc : 0;
+    if (Math.abs(cy) < 0.005 && Math.abs(py) < 0.005 && Math.abs(ppy) < 0.005) return;
+    out.push({ id: ++seq, name, group: m.group ? String(r[m.group] ?? '').trim() : '', cy: round2(cy), py: round2(py), ppy: round2(ppy), head: '', sub: '' });
+  });
+  if (!out.length) { toast('No ledgers with balances found. Check the columns.'); return; }
+  out.forEach(l => mapOne(l));
+  proj.ledgers = out; proj.adj = []; proj.hasPPY = !!m.ppyBal;
+  closeM('colModal'); save(); renderAll(); switchView('map');
+  toast(`${out.length} ledgers imported · ${out.filter(l => l.head).length} auto-mapped`);
+}
+const round2 = v => Math.round(v * 100) / 100;
+
+/* ---------------- BALANCES ---------------- */
+function adjMap() {
+  const a = {};
+  proj.adj.forEach(j => { const amt = +j.amt || 0;
+    (a[j.dr.toLowerCase()] = a[j.dr.toLowerCase()] || { cy: 0, py: 0 })[j.p] += amt;
+    (a[j.cr.toLowerCase()] = a[j.cr.toLowerCase()] || { cy: 0, py: 0 })[j.p] -= amt; });
+  return a;
+}
+let A = {};
+function bal(l, p) { return (l[p] || 0) + (A[l.name.toLowerCase()]?.[p] || 0); }
+
+/* ---------------- ENGINE ---------------- */
+let C = null;  // computed results
+function compute() {
+  A = adjMap();
+  const P = ['cy', 'py', 'ppy'];
+  const hs = { cy: {}, py: {}, ppy: {} }, tb = { cy: 0, py: 0, ppy: 0 }, unmapped = [];
+  const oiIntDiv = { cy: 0, py: 0, ppy: 0 };
+  proj.ledgers.forEach(l => {
+    P.forEach(p => { const b = bal(l, p); tb[p] += b; if (l.head) hs[p][l.head] = (hs[p][l.head] || 0) + b;
+      if (l.head === 'PL_OI' && /interest|dividend/i.test(l.name)) oiIntDiv[p] += -b; });
+    if (!l.head && (Math.abs(bal(l, 'cy')) > 0.004 || Math.abs(bal(l, 'py')) > 0.004)) unmapped.push(l);
+  });
+  const d = (h, p) => sgn(h) * (hs[p][h] || 0);
+  const ds = (arr, p) => arr.reduce((s, h) => s + d(h, p), 0);
+  const IND = proj.fw === 'IND';
+  const R = {};
+  P.forEach(p => {
+    const r = {};
+    r.rev = d('PL_REV', p);
+    r.ociAll = ds(['PL_OCINR', 'PL_OCINRT', 'PL_OCIR', 'PL_OCIRT'], p);
+    r.oi = d('PL_OI', p) + (IND ? 0 : r.ociAll);
+    r.ti = r.rev + r.oi;
+    r.mat = d('PL_MAT', p); r.pur = d('PL_PUR', p); r.chg = d('PL_CHG', p); r.emp = d('PL_EMP', p); r.fin = d('PL_FIN', p); r.dep = d('PL_DEP', p); r.oth = d('PL_OTH', p);
+    r.te = r.mat + r.pur + r.chg + r.emp + r.fin + r.dep + r.oth;
+    r.pbe = r.ti - r.te;
+    r.exc = d('PL_EXC', p) + (IND ? d('PL_EXT', p) : 0);
+    r.pbx = r.pbe - r.exc;
+    r.ext = IND ? 0 : d('PL_EXT', p);
+    r.pbt = r.pbx - r.ext;
+    r.tc = d('PL_TAXC', p); r.td = d('PL_TAXD', p); r.tp = d('PL_TAXP', p); r.tax = r.tc + r.td + r.tp;
+    r.pat = r.pbt - r.tax;
+    r.ociNR = d('PL_OCINR', p); r.ociNRT = d('PL_OCINRT', p); r.ociR = d('PL_OCIR', p); r.ociRT = d('PL_OCIRT', p);
+    r.oci = IND ? r.ociNR + r.ociNRT + r.ociR + r.ociRT : 0;
+    r.tci = r.pat + r.oci;
+    // equity closing including profit
+    r.eqAdd = r.tci;
+    r.eqTB = HEADS.filter(h => h.side === 'E').reduce((s, h) => s + d(h.c, p), 0);
+    r.eqClose = r.eqTB + r.eqAdd;
+    r.totA = HEADS.filter(h => h.side === 'A').reduce((s, h) => s + d(h.c, p), 0);
+    r.totL = HEADS.filter(h => h.side === 'L').reduce((s, h) => s + d(h.c, p), 0);
+    r.totEL = r.totL + r.eqClose;
+    r.diff = r.totA - r.totEL;
+    r.intDiv = oiIntDiv[p];
+    R[p] = r;
+  });
+  const hasPY = proj.ledgers.some(l => Math.abs(l.py) > 0.004) || proj.adj.some(j => j.p === 'py');
+  C = { hs, d, ds, R, tb, unmapped, hasPY, hasPPY: !!proj.hasPPY && proj.ledgers.some(l => Math.abs(l.ppy) > 0.004), IND };
+  return C;
+}
+
+/* ---------------- STATEMENT DEFINITIONS ---------------- */
+// t: h1 | h2 | h3 | line | parts | total ; h: heads ; res: adds profit/TCI ; nl: no auto letter
+function bsDef() {
+  if (proj.fw === 'AS') return [
+    { t: 'h1', l: 'I. EQUITY AND LIABILITIES' },
+    { t: 'h2', l: "1. Shareholders' funds" },
+    { t: 'line', k: 'SC', l: 'Share capital', h: ['EQ_SC'] },
+    { t: 'line', k: 'RES', l: 'Reserves and surplus', h: RES, res: 1 },
+    { t: 'line', k: 'MSW', l: 'Money received against share warrants', h: ['EQ_MSW'] },
+    { t: 'line', k: 'SAP', l: '2. Share application money pending allotment', h: ['EQ_SAP'], nl: 1, b: 1 },
+    { t: 'h2', l: '3. Non-current liabilities' },
+    { t: 'line', k: 'LTB', l: 'Long-term borrowings', h: ['NCL_BOR'] },
+    { t: 'line', k: 'DTL', l: 'Deferred tax liabilities (net)', h: ['NCL_DTL'] },
+    { t: 'line', k: 'OLTL', l: 'Other long-term liabilities', h: ['NCL_LEASE', 'NCL_OFL', 'NCL_OTH'] },
+    { t: 'line', k: 'LTP', l: 'Long-term provisions', h: ['NCL_PROV'] },
+    { t: 'h2', l: '4. Current liabilities' },
+    { t: 'line', k: 'STB', l: 'Short-term borrowings', h: ['CL_BOR'] },
+    { t: 'parts', k: 'TP', l: 'Trade payables', parts: [{ l: '(A) total outstanding dues of micro enterprises and small enterprises', h: ['CL_TP_MSME'] }, { l: '(B) total outstanding dues of creditors other than micro enterprises and small enterprises', h: ['CL_TP_OTH'] }] },
+    { t: 'line', k: 'OCL', l: 'Other current liabilities', h: ['CL_OFL', 'CL_OCL', 'CL_LEASE'] },
+    { t: 'line', k: 'STP', l: 'Short-term provisions', h: ['CL_PROV', 'CL_CTL'] },
+    { t: 'total', l: 'TOTAL', of: 'EL' },
+    { t: 'h1', l: 'II. ASSETS' },
+    { t: 'h2', l: '1. Non-current assets' },
+    { t: 'h3', l: 'Property, Plant and Equipment and Intangible assets', kids: [
+      { t: 'line', k: 'PPE', l: 'Property, Plant and Equipment', h: ['NCA_PPE'] },
+      { t: 'line', k: 'INT', l: 'Intangible assets', h: ['NCA_INT', 'NCA_GW'] },
+      { t: 'line', k: 'CWIP', l: 'Capital work-in-progress', h: ['NCA_CWIP'] },
+      { t: 'line', k: 'IAUD', l: 'Intangible assets under development', h: ['NCA_IAUD'] }] },
+    { t: 'line', k: 'NCI', l: 'Non-current investments', h: ['NCA_INV', 'NCA_INVP'] },
+    { t: 'line', k: 'DTA', l: 'Deferred tax assets (net)', h: ['NCA_DTA'] },
+    { t: 'line', k: 'LTLA', l: 'Long-term loans and advances', h: ['NCA_LOAN', 'NCA_OFA'] },
+    { t: 'line', k: 'ONCA', l: 'Other non-current assets', h: ['NCA_OTH'] },
+    { t: 'h2', l: '2. Current assets' },
+    { t: 'line', k: 'CI', l: 'Current investments', h: ['CA_INV'] },
+    { t: 'line', k: 'INVT', l: 'Inventories', h: ['CA_STK'] },
+    { t: 'line', k: 'TR', l: 'Trade receivables', h: ['CA_TR'] },
+    { t: 'line', k: 'CASH', l: 'Cash and cash equivalents', h: ['CA_CASH', 'CA_BANK'] },
+    { t: 'line', k: 'STLA', l: 'Short-term loans and advances', h: ['CA_LOAN', 'CA_CTA'] },
+    { t: 'line', k: 'OCA', l: 'Other current assets', h: ['CA_OFA', 'CA_OTH'] },
+    { t: 'total', l: 'TOTAL', of: 'A' },
+  ];
+  return [
+    { t: 'h1', l: 'ASSETS' },
+    { t: 'h2', l: '(1) Non-current assets' },
+    { t: 'line', k: 'PPE', l: 'Property, Plant and Equipment', h: ['NCA_PPE'] },
+    { t: 'line', k: 'CWIP', l: 'Capital work-in-progress', h: ['NCA_CWIP'] },
+    { t: 'line', k: 'INVP', l: 'Investment property', h: ['NCA_INVP'] },
+    { t: 'line', k: 'GW', l: 'Goodwill', h: ['NCA_GW'] },
+    { t: 'line', k: 'INT', l: 'Other intangible assets', h: ['NCA_INT'] },
+    { t: 'line', k: 'IAUD', l: 'Intangible assets under development', h: ['NCA_IAUD'] },
+    { t: 'h3', l: 'Financial assets', kids: [
+      { t: 'line', k: 'NCI', l: 'Investments', h: ['NCA_INV'] },
+      { t: 'line', k: 'NCL', l: 'Loans', h: ['NCA_LOAN'] },
+      { t: 'line', k: 'NCOF', l: 'Other financial assets', h: ['NCA_OFA'] }] },
+    { t: 'line', k: 'DTA', l: 'Deferred tax assets (net)', h: ['NCA_DTA'] },
+    { t: 'line', k: 'ONCA', l: 'Other non-current assets', h: ['NCA_OTH'] },
+    { t: 'h2', l: '(2) Current assets' },
+    { t: 'line', k: 'INVT', l: 'Inventories', h: ['CA_STK'] },
+    { t: 'h3', l: 'Financial assets', kids: [
+      { t: 'line', k: 'CI', l: 'Investments', h: ['CA_INV'] },
+      { t: 'line', k: 'TR', l: 'Trade receivables', h: ['CA_TR'] },
+      { t: 'line', k: 'CASH', l: 'Cash and cash equivalents', h: ['CA_CASH'] },
+      { t: 'line', k: 'OBB', l: 'Bank balances other than cash and cash equivalents', h: ['CA_BANK'] },
+      { t: 'line', k: 'CL', l: 'Loans', h: ['CA_LOAN'] },
+      { t: 'line', k: 'COF', l: 'Other financial assets', h: ['CA_OFA'] }] },
+    { t: 'line', k: 'CTA', l: 'Current tax assets (net)', h: ['CA_CTA'] },
+    { t: 'line', k: 'OCA', l: 'Other current assets', h: ['CA_OTH'] },
+    { t: 'total', l: 'Total Assets', of: 'A' },
+    { t: 'h1', l: 'EQUITY AND LIABILITIES' },
+    { t: 'h2', l: 'Equity' },
+    { t: 'line', k: 'SC', l: 'Equity share capital', h: ['EQ_SC'] },
+    { t: 'line', k: 'RES', l: 'Other equity', h: [...RES, 'EQ_SAP', 'EQ_MSW'], res: 1 },
+    { t: 'h2', l: 'Liabilities', plain: 1 },
+    { t: 'h2', l: '(1) Non-current liabilities' },
+    { t: 'h3', l: 'Financial liabilities', kids: [
+      { t: 'line', k: 'LTB', l: 'Borrowings', h: ['NCL_BOR'] },
+      { t: 'line', k: 'NLL', l: 'Lease liabilities', h: ['NCL_LEASE'] },
+      { t: 'line', k: 'NOFL', l: 'Other financial liabilities', h: ['NCL_OFL'] }] },
+    { t: 'line', k: 'LTP', l: 'Provisions', h: ['NCL_PROV'] },
+    { t: 'line', k: 'DTL', l: 'Deferred tax liabilities (net)', h: ['NCL_DTL'] },
+    { t: 'line', k: 'ONCL', l: 'Other non-current liabilities', h: ['NCL_OTH'] },
+    { t: 'h2', l: '(2) Current liabilities' },
+    { t: 'h3', l: 'Financial liabilities', kids: [
+      { t: 'line', k: 'STB', l: 'Borrowings', h: ['CL_BOR'] },
+      { t: 'line', k: 'CLL', l: 'Lease liabilities', h: ['CL_LEASE'] },
+      { t: 'parts', k: 'TP', l: 'Trade payables', parts: [{ l: '(A) total outstanding dues of micro enterprises and small enterprises', h: ['CL_TP_MSME'] }, { l: '(B) total outstanding dues of creditors other than micro enterprises and small enterprises', h: ['CL_TP_OTH'] }] },
+      { t: 'line', k: 'COFL', l: 'Other financial liabilities', h: ['CL_OFL'] }] },
+    { t: 'line', k: 'OCL', l: 'Other current liabilities', h: ['CL_OCL'] },
+    { t: 'line', k: 'STP', l: 'Provisions', h: ['CL_PROV'] },
+    { t: 'line', k: 'CTL', l: 'Current tax liabilities (net)', h: ['CL_CTL'] },
+    { t: 'total', l: 'Total Equity and Liabilities', of: 'EL' },
+  ];
+}
+function plDef() {
+  const IND = proj.fw === 'IND';
+  const rows = [
+    { t: 'pl', k: 'REV', l: 'Revenue from operations', h: ['PL_REV'], f: 'rev', top: 1 },
+    { t: 'pl', k: 'OI', l: 'Other income', h: IND ? ['PL_OI'] : ['PL_OI', 'PL_OCINR', 'PL_OCINRT', 'PL_OCIR', 'PL_OCIRT'], f: 'oi', top: 1 },
+    { t: 'calc', l: 'Total income', f: 'ti', top: 1, cls: 'sum b' },
+    { t: 'hd', l: 'Expenses', top: 1 },
+    { t: 'pl', k: 'MAT', l: 'Cost of materials consumed', h: ['PL_MAT'], f: 'mat', i: 1 },
+    { t: 'pl', k: 'PUR', l: 'Purchases of stock-in-trade', h: ['PL_PUR'], f: 'pur', i: 1 },
+    { t: 'pl', k: 'CHG', l: 'Changes in inventories of finished goods, work-in-progress and stock-in-trade', h: ['PL_CHG'], f: 'chg', i: 1, keep: 1 },
+    { t: 'pl', k: 'EMP', l: 'Employee benefits expense', h: ['PL_EMP'], f: 'emp', i: 1 },
+    { t: 'pl', k: 'FIN', l: 'Finance costs', h: ['PL_FIN'], f: 'fin', i: 1 },
+    { t: 'pl', k: 'DEP', l: 'Depreciation and amortisation expense', h: ['PL_DEP'], f: 'dep', i: 1 },
+    { t: 'pl', k: 'OTH', l: 'Other expenses', h: ['PL_OTH'], f: 'oth', i: 1 },
+    { t: 'calc', l: 'Total expenses', f: 'te', cls: 'sum b', i: 1 },
+    { t: 'calc', l: IND ? 'Profit / (loss) before exceptional items and tax' : 'Profit before exceptional and extraordinary items and tax', f: 'pbe', top: 1, cls: 'b' },
+    { t: 'pl', k: 'EXC', l: 'Exceptional items', h: IND ? ['PL_EXC', 'PL_EXT'] : ['PL_EXC'], f: 'exc', top: 1 },
+  ];
+  if (!IND) rows.push(
+    { t: 'calc', l: 'Profit before extraordinary items and tax', f: 'pbx', top: 1, cls: 'b', hideIf: r => !r.exc && !r.ext },
+    { t: 'pl', k: 'EXT', l: 'Extraordinary items', h: ['PL_EXT'], f: 'ext', top: 1 });
+  rows.push(
+    { t: 'calc', l: 'Profit / (loss) before tax', f: 'pbt', top: 1, cls: 'sum b' },
+    { t: 'hd', l: 'Tax expense:', top: 1 },
+    { t: 'pl', k: 'TAX', l: '(1) Current tax', h: ['PL_TAXC'], f: 'tc', i: 1, nonote: 1 },
+    { t: 'pl', k: 'TAX', l: '(2) Deferred tax', h: ['PL_TAXD'], f: 'td', i: 1, nonote: 1 },
+    { t: 'pl', k: 'TAX', l: '(3) Tax adjustments of earlier years', h: ['PL_TAXP'], f: 'tp', i: 1, nonote: 1 },
+    { t: 'calc', l: 'Profit / (loss) for the year', f: 'pat', top: 1, cls: IND ? 'sum b' : 'gt' });
+  if (IND) rows.push(
+    { t: 'hd', l: 'Other comprehensive income', top: 1 },
+    { t: 'hd', l: 'A. (i) Items that will not be reclassified to profit or loss', i: 1, it: 1, val: 'ociNR', h: ['PL_OCINR'], k: 'OCI' },
+    { t: 'pl', l: '(ii) Income tax relating to items that will not be reclassified to profit or loss', h: ['PL_OCINRT'], f: 'ociNRT', i: 2, nonote: 1 },
+    { t: 'hd', l: 'B. (i) Items that will be reclassified to profit or loss', i: 1, it: 1, val: 'ociR', h: ['PL_OCIR'], k: 'OCI' },
+    { t: 'pl', l: '(ii) Income tax relating to items that will be reclassified to profit or loss', h: ['PL_OCIRT'], f: 'ociRT', i: 2, nonote: 1 },
+    { t: 'calc', l: 'Other comprehensive income for the year, net of tax', f: 'oci', i: 1, cls: 'sum' },
+    { t: 'calc', l: 'Total comprehensive income for the year', f: 'tci', top: 1, cls: 'gt' });
+  rows.push(
+    { t: 'hd', l: `Earnings per equity share (face value ₹${proj.entity.fv || 10} each)`, top: 1, k: 'EPS' },
+    { t: 'eps', l: '(1) Basic (₹)', f: 'basic', i: 1 },
+    { t: 'eps', l: '(2) Diluted (₹)', f: 'diluted', i: 1 });
+  return rows;
+}
+function eps(p, kind) {
+  const sh = +(p === 'cy' ? proj.entity.sharesCY : proj.entity.sharesPY) || 0;
+  const dil = kind === 'diluted' && p === 'cy' ? (+proj.entity.dilCY || 0) : 0;
+  return sh ? C.R[p].pat / (sh + dil) : null;
+}
+
+/* ---------------- NOTE NUMBERING ---------------- */
+const lineVal = (ln, p) => ln.h.reduce((s, h) => s + C.d(h, p), 0) + (ln.res ? C.R[p].eqAdd : 0);
+const nz = v => Math.abs(v) > 0.004;
+let NOTES = [];   // {no, k, title, lines:[def...], kind}
+function flatLines(def) { const out = []; def.forEach(r => { if (r.kids) r.kids.forEach(k => out.push(k)); else out.push(r); }); return out; }
+function partsVal(r, p) { return r.parts.reduce((s, x) => s + x.h.reduce((a, h) => a + C.d(h, p), 0), 0); }
+function assignNotes() {
+  NOTES = []; let no = 3; const seen = {};
+  const add = (k, title, def, kind) => { if (seen[k]) return seen[k].no; const n = { no: no++, k, title, def, kind }; seen[k] = n; NOTES.push(n); return n.no; };
+  let sec = '';
+  const amb = /^(Investments|Loans|Other financial assets|Borrowings|Lease liabilities|Other financial liabilities|Provisions)$/;
+  const visit = r => {
+    const ttl = r.l.replace(/^\d\.\s*/, '') + (proj.fw === 'IND' && amb.test(r.l) ? (sec === 'nc' ? ' (non-current)' : ' (current)') : '');
+    if (r.t === 'line' && (nz(lineVal(r, 'cy')) || nz(lineVal(r, 'py')))) r.noteNo = add(r.k, ttl, r, r.res ? 'res' : 'line');
+    if (r.t === 'parts' && (nz(partsVal(r, 'cy')) || nz(partsVal(r, 'py')))) r.noteNo = add(r.k, r.l, r, 'parts');
+  };
+  bsDef().forEach(r => { if (r.t === 'h2') sec = /non-current/i.test(r.l) ? 'nc' : /current/i.test(r.l) ? 'c' : sec; if (r.kids) r.kids.forEach(visit); else visit(r); });
+  NOTES._bsEnd = no;
+  plDef().forEach(r => {
+    if ((r.t === 'pl' || r.val) && !r.nonote && r.k && r.h && (r.h.some(h => nz(C.d(h, 'cy')) || nz(C.d(h, 'py'))))) {
+      const t = r.k === 'OCI' ? 'Other comprehensive income' : r.l.replace(/^\(\d\)\s*/, '');
+      add(r.k, t, r.k === 'OCI' ? { h: ['PL_OCINR', 'PL_OCIR'] } : r, r.k === 'CHG' ? 'chg' : 'line');
+    }
+  });
+  if (nz(C.R.cy.tax) || nz(C.R.py.tax)) add('TAX', 'Tax expense', { h: ['PL_TAXC', 'PL_TAXD', 'PL_TAXP'] }, 'tax');
+  if (+proj.entity.sharesCY) add('EPS', 'Earnings per share', {}, 'eps');
+  return seen;
+}
+const noteNo = k => NOTES.find(n => n.k === k)?.no || '';
+
+/* ---------------- BUILD STATEMENT MODELS ----------------
+   row: {t:'h1'|'h2'|'h3'|'row'|'tot'|'gt'|'blank', l, n(note), cy, py, i(indent), cls} */
+function buildBS() {
+  const rows = [], def = bsDef(), LET = 'abcdefghijklmnop', ROM = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii'];
+  let li = 0;
+  def.forEach(r => {
+    if (r.t === 'h1') { rows.push({ t: 'h1', l: r.l }); }
+    else if (r.t === 'h2') { li = 0; rows.push({ t: 'h2', l: r.l, i: r.plain ? 0 : 0 }); }
+    else if (r.t === 'line') {
+      const cy = lineVal(r, 'cy'), py = lineVal(r, 'py'); if (!nz(cy) && !nz(py)) return;
+      rows.push({ t: 'row', l: (r.nl ? '' : `(${LET[li++]}) `) + r.l, n: noteNo(r.k), cy, py, i: r.nl ? 0 : 1, cls: r.b ? 'b' : '' });
+    } else if (r.t === 'parts') {
+      const cy = partsVal(r, 'cy'), py = partsVal(r, 'py'); if (!nz(cy) && !nz(py)) return;
+      rows.push({ t: 'row', l: `(${LET[li++]}) ${r.l}`, n: noteNo(r.k), i: 1 });
+      r.parts.forEach(x => rows.push({ t: 'row', l: x.l, cy: x.h.reduce((s, h) => s + C.d(h, 'cy'), 0), py: x.h.reduce((s, h) => s + C.d(h, 'py'), 0), i: 2 }));
+    } else if (r.t === 'h3') {
+      const vis = r.kids.filter(k => k.t === 'parts' ? (nz(partsVal(k, 'cy')) || nz(partsVal(k, 'py'))) : (nz(lineVal(k, 'cy')) || nz(lineVal(k, 'py'))));
+      if (!vis.length) return;
+      rows.push({ t: 'h3', l: `(${LET[li++]}) ${r.l}`, i: 1 });
+      let ri = 0;
+      vis.forEach(k => {
+        if (k.t === 'parts') {
+          rows.push({ t: 'row', l: `(${ROM[ri++]}) ${k.l}`, n: noteNo(k.k), i: 2 });
+          k.parts.forEach(x => rows.push({ t: 'row', l: x.l, cy: x.h.reduce((s, h) => s + C.d(h, 'cy'), 0), py: x.h.reduce((s, h) => s + C.d(h, 'py'), 0), i: 3 }));
+        } else rows.push({ t: 'row', l: `(${ROM[ri++]}) ${k.l}`, n: noteNo(k.k), cy: lineVal(k, 'cy'), py: lineVal(k, 'py'), i: 2 });
+      });
+    } else if (r.t === 'total') {
+      const f = r.of === 'A' ? 'totA' : 'totEL';
+      rows.push({ t: 'gt', l: r.l, cy: C.R.cy[f], py: C.R.py[f] });
+    }
+  });
+  return rows;
+}
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII'];
+function buildPL() {
+  const rows = []; let ti = 0;
+  plDef().forEach(r => {
+    const cyR = C.R.cy, pyR = C.R.py;
+    if (r.hideIf && r.hideIf(cyR) && r.hideIf(pyR)) return;
+    if (r.t === 'pl') {
+      const cy = cyR[r.f], py = pyR[r.f];
+      if (!nz(cy) && !nz(py) && !r.keep) return;
+      if (r.keep && !nz(cy) && !nz(py)) return;
+      rows.push({ t: 'row', l: (r.top ? ROMAN[ti++] + '. ' : '') + r.l, n: r.nonote ? '' : noteNo(r.k), cy, py, i: r.i || 0 });
+    } else if (r.t === 'calc') {
+      rows.push({ t: r.cls === 'gt' ? 'gt' : 'row', l: (r.top ? ROMAN[ti++] + '. ' : '') + r.l, cy: cyR[r.f], py: pyR[r.f], i: r.i || 0, cls: r.cls });
+    } else if (r.t === 'hd') {
+      if (r.val) { if (nz(cyR[r.val]) || nz(pyR[r.val])) rows.push({ t: 'row', l: r.l, n: noteNo('OCI'), cy: cyR[r.val], py: pyR[r.val], i: r.i || 0 }); return; }
+      if (r.l === 'Other comprehensive income' && !nz(cyR.oci) && !nz(pyR.oci) && !nz(cyR.ociNR) && !nz(cyR.ociR)) return;
+      if (r.k === 'EPS' && !+proj.entity.sharesCY) { rows.push({ t: 'h3', l: (r.top ? ROMAN[ti++] + '. ' : '') + r.l + ' — enter number of shares in Settings' }); return; }
+      rows.push({ t: 'h3', l: (r.top ? ROMAN[ti++] + '. ' : '') + r.l, n: r.k === 'EPS' ? noteNo('EPS') : '', i: r.i || 0, cls: r.top ? 'b' : (r.it ? 'it' : '') });
+    } else if (r.t === 'eps') {
+      if (!+proj.entity.sharesCY) return;
+      rows.push({ t: 'row', l: r.l, cy: eps('cy', r.f), py: eps('py', r.f), i: r.i, eps: 1 });
+    }
+  });
+  return rows;
+}
+function cfFor(p, q) {
+  const d = C.d, Rp = C.R[p];
+  const Δ = (hs) => hs.reduce((s, h) => s + d(h, p) - d(h, q), 0);
+  const L = [];
+  const push = (t, l, v, i = 1) => L.push({ t, l, v, i });
+  push('h', 'A. Cash flow from operating activities', null, 0);
+  push('r', 'Profit before tax', Rp.pbt, 1);
+  push('r', 'Adjustments for:', null, 1);
+  const adj = [['Depreciation and amortisation expense', Rp.dep], ['Finance costs', Rp.fin], ['Interest and dividend income', -Rp.intDiv]];
+  if (C.IND && nz(Rp.ociNR + Rp.ociR)) adj.push(['Items of other comprehensive income (non-cash)', Rp.ociNR + Rp.ociR]);
+  adj.forEach(([l, v]) => nz(v) && push('r', l, v, 2));
+  const opBefore = Rp.pbt + adj.reduce((s, x) => s + x[1], 0);
+  push('s', 'Operating profit before working capital changes', opBefore, 1);
+  push('r', 'Working capital adjustments:', null, 1);
+  const WC = [
+    ['(Increase) / decrease in inventories', ['CA_STK'], 'A'], ['(Increase) / decrease in trade receivables', ['CA_TR'], 'A'],
+    ['(Increase) / decrease in loans and advances', ['CA_LOAN'], 'A'], ['(Increase) / decrease in other current assets', ['CA_OFA', 'CA_OTH'], 'A'],
+    ['Increase / (decrease) in trade payables', ['CL_TP_MSME', 'CL_TP_OTH'], 'L'], ['Increase / (decrease) in other liabilities', ['CL_OFL', 'CL_OCL', 'NCL_OFL', 'NCL_OTH'], 'L'],
+    ['Increase / (decrease) in provisions', ['CL_PROV', 'NCL_PROV'], 'L'],
+  ];
+  let wc = 0;
+  WC.forEach(([l, hs, s]) => { const v = s === 'A' ? -Δ(hs) : Δ(hs); wc += v; if (nz(v)) push('r', l, v, 2); });
+  const cashGen = opBefore + wc;
+  push('s', 'Cash generated from operations', cashGen, 1);
+  const taxAll = Rp.tax - (C.IND ? (Rp.ociNRT + Rp.ociRT) : 0);
+  const netTaxLiab = Δ(['CL_CTL', 'NCL_DTL']) - Δ(['CA_CTA', 'NCA_DTA']);
+  const taxPaid = -(taxAll - netTaxLiab);
+  push('r', 'Income taxes paid (net of refunds)', taxPaid, 1);
+  const A_ = cashGen + taxPaid;
+  push('t', 'Net cash flow from / (used in) operating activities (A)', A_, 0);
+  push('h', 'B. Cash flow from investing activities', null, 0);
+  const capex = -(Δ(['NCA_PPE', 'NCA_CWIP', 'NCA_INVP', 'NCA_GW', 'NCA_INT', 'NCA_IAUD']) + Rp.dep);
+  const invs = -Δ(['NCA_INV', 'CA_INV']), bank = -Δ(['CA_BANK']), loans = -Δ(['NCA_LOAN', 'NCA_OFA', 'NCA_OTH']);
+  const B = [['Purchase of property, plant and equipment and intangible assets (net of disposals)', capex], ['(Purchase) / sale of investments (net)', invs], ['(Investment in) / redemption of bank deposits (net)', bank], ['Loans, deposits and other non-current assets (net)', loans], ['Interest and dividend received', Rp.intDiv]];
+  B.forEach(([l, v]) => nz(v) && push('r', l, v, 1));
+  const B_ = B.reduce((s, x) => s + x[1], 0);
+  push('t', 'Net cash flow from / (used in) investing activities (B)', B_, 0);
+  push('h', 'C. Cash flow from financing activities', null, 0);
+  const issue = Δ(['EQ_SC', 'EQ_SAP', 'EQ_MSW', 'RS_SEC']);
+  const eqOther = (C.R[p].eqClose - C.R[q].eqClose) - Rp.tci - issue;
+  const F = [['Proceeds from issue of share capital (including premium)', issue], ['Proceeds from / (repayment of) long-term borrowings (net)', Δ(['NCL_BOR'])], ['Proceeds from / (repayment of) short-term borrowings (net)', Δ(['CL_BOR'])],
+    ['Payment of lease liabilities (net)', Δ(['NCL_LEASE', 'CL_LEASE'])], ['Finance costs paid', -Rp.fin], ['Dividends paid and other equity movements', eqOther]];
+  F.forEach(([l, v]) => nz(v) && push('r', l, v, 1));
+  const C_ = F.reduce((s, x) => s + x[1], 0);
+  push('t', 'Net cash flow from / (used in) financing activities (C)', C_, 0);
+  const net = A_ + B_ + C_, open = d('CA_CASH', q), close = d('CA_CASH', p);
+  push('s', 'Net increase / (decrease) in cash and cash equivalents (A+B+C)', net, 0);
+  push('r', 'Cash and cash equivalents at the beginning of the year', open, 0);
+  push('g', 'Cash and cash equivalents at the end of the year', open + net, 0);
+  return { L, diff: close - (open + net), close };
+}
+function buildCF() {
+  const cy = cfFor('cy', 'py');
+  const py = C.hasPPY ? cfFor('py', 'ppy') : null;
+  const rows = cy.L.map((x, i) => ({ t: x.t === 'h' ? 'h2' : x.t === 'g' ? 'gt' : x.t === 't' ? 'tot' : 'row', l: x.l, cy: x.v, py: py ? py.L.find(y => y.l === x.l)?.v ?? (x.v === null ? null : 0) : null, i: x.i, cls: x.t === 's' ? 'sum' : (x.t === 't' ? 'b' : '') }));
+  // ensure rows that exist only in PY appear
+  if (py) py.L.forEach(y => { if (y.v !== null && !rows.some(r => r.l === y.l)) { const idx = rows.findIndex(r => r.cls === 'b' && r.l.startsWith('Net cash flow') && (y.l && true)); rows.splice(Math.max(idx, 0), 0, { t: 'row', l: y.l, cy: 0, py: y.v, i: y.i }); } });
+  rows.push({ t: 'blank' });
+  rows.push({ t: 'h3', l: 'Components of cash and cash equivalents', cls: 'b' });
+  const subs = noteLines(['CA_CASH']);
+  subs.forEach(s => rows.push({ t: 'row', l: s.l, cy: s.cy, py: s.py, i: 1 }));
+  rows.push({ t: 'tot', l: 'Total', cy: C.d('CA_CASH', 'cy'), py: C.d('CA_CASH', 'py'), i: 0 });
+  return { rows, diff: cy.diff, pyDiff: py?.diff, hasPY: !!py };
+}
+function buildSOCE() {
+  if (!C.IND) return null;
+  const cols = [['RS_SEC', 'Securities premium'], ['RS_GEN', 'General reserve'], ['RS_CAP', 'Capital reserve'], ['RS_OTH', 'Other reserves'], ['RS_PL', 'Retained earnings'], ['RS_OCI', 'OCI reserve'], ['EQ_SAP', 'Share application money'], ['EQ_MSW', 'Share warrants']]
+    .filter(([h]) => h === 'RS_PL' || nz(C.d(h, 'cy')) || nz(C.d(h, 'py')) || (h === 'RS_OCI' && (nz(C.R.cy.oci) || nz(C.R.py.oci))));
+  const close = (h, p) => C.d(h, p) + (h === 'RS_PL' ? C.R[p].pat : 0) + (h === 'RS_OCI' ? C.R[p].oci : 0);
+  const block = (p, q, label, qLabel) => {
+    const open = cols.map(([h]) => close(h, q));
+    const prof = cols.map(([h]) => h === 'RS_PL' ? C.R[p].pat : 0);
+    const oci = cols.map(([h]) => h === 'RS_OCI' ? C.R[p].oci : 0);
+    const end = cols.map(([h]) => close(h, p));
+    const oth = end.map((v, i) => v - open[i] - prof[i] - oci[i]);
+    const sum = a => a.reduce((s, v) => s + v, 0);
+    return [['Balance as at ' + qLabel, open, 'b'], ['Profit for the year', prof], ['Other comprehensive income for the year (net of tax)', oci], ['Dividends, transfers and other movements', oth], ['Balance as at ' + label, end, 'tot']]
+      .map(([l, v, c]) => ({ l, v: [...v, sum(v)], c }));
+  };
+  const sc = { open: C.d('EQ_SC', 'py'), close: C.d('EQ_SC', 'cy') };
+  const out = { cols: cols.map(c => c[1]), cy: block('cy', 'py', longDate(proj.entity.fyEnd), longDate(proj.entity.pyEnd)), sc };
+  if (C.hasPPY) { out.py = block('py', 'ppy', longDate(proj.entity.pyEnd), 'the beginning of the previous year'); out.scPY = { open: C.d('EQ_SC', 'ppy'), close: C.d('EQ_SC', 'py') }; }
+  return out;
+}
+
+/* ---------------- NOTES ---------------- */
+function noteLines(heads, detail) {
+  const g = new Map();
+  proj.ledgers.forEach(l => {
+    if (!heads.includes(l.head)) return;
+    const s = sgn(l.head), cy = s * bal(l, 'cy'), py = s * bal(l, 'py');
+    if (!nz(cy) && !nz(py)) return;
+    const key = (l.sub || '').trim() || l.name;
+    if (!g.has(key)) g.set(key, { l: key, cy: 0, py: 0, ldg: [] });
+    const x = g.get(key); x.cy += cy; x.py += py; x.ldg.push({ l: l.name, cy, py });
+  });
+  const arr = [...g.values()];
+  // positive lines first, "Less:" lines last
+  arr.sort((a, b) => (/^less/i.test(a.l) ? 1 : 0) - (/^less/i.test(b.l) ? 1 : 0));
+  return arr;
+}
+function castFix(lines, totCY, totPY) {
+  // adjust rounding on the largest line so the rounded lines add up to the rounded total
+  ['cy', 'py'].forEach(p => {
+    if (!lines.length) return;
+    const tot = p === 'cy' ? totCY : totPY;
+    const diff = rnd(tot) - lines.reduce((s, x) => s + rnd(x[p]), 0);
+    if (Math.abs(diff) > 1e-9) { const big = lines.reduce((m, x) => Math.abs(x[p]) > Math.abs(m[p]) ? x : m, lines[0]); big['_' + p] = diff; }
+  });
+}
+function buildNotes() {
+  const out = [];
+  const E = proj.entity, IND = C.IND;
+  out.push({ no: 1, title: 'Corporate information', text: E.note1 || defaultNote1(), rows: [] });
+  out.push({ no: 2, title: IND ? 'Material accounting policies' : 'Significant accounting policies', text: E.note2 || defaultNote2(), rows: [] });
+  NOTES.forEach(n => {
+    const det = !!proj.noteDetail[n.k];
+    const rows = [];
+    const addLines = (heads, ind = 0, total = true, label = 'Total') => {
+      const ls = noteLines(heads);
+      const tcy = ls.reduce((s, x) => s + x.cy, 0), tpy = ls.reduce((s, x) => s + x.py, 0);
+      castFix(ls, tcy, tpy);
+      ls.forEach(x => {
+        rows.push({ t: 'row', l: x.l, cy: x.cy, py: x.py, i: ind, adjCy: x._cy, adjPy: x._py });
+        if (det && (x.ldg.length > 1 || x.ldg[0].l !== x.l)) x.ldg.forEach(y => rows.push({ t: 'ldg', l: y.l, cy: y.cy, py: y.py }));
+      });
+      if (total) rows.push({ t: 'tot', l: label, cy: tcy, py: tpy });
+      return [tcy, tpy];
+    };
+    if (n.kind === 'res') {
+      const blocks = [['RS_SEC', 'Securities premium'], ['RS_GEN', 'General reserve'], ['RS_CAP', 'Capital reserve'], ['RS_OTH', 'Other reserves'], ['RS_PL', IND ? 'Retained earnings' : 'Surplus in the Statement of Profit and Loss'], ['RS_OCI', 'Other comprehensive income reserve'], ['EQ_SAP', 'Share application money pending allotment'], ['EQ_MSW', 'Money received against share warrants']]
+        .filter(([h]) => n.def.h.includes(h)).filter(([h]) => h === 'RS_PL' || nz(C.d(h, 'cy')) || nz(C.d(h, 'py')) || (h === 'RS_OCI' && IND && (nz(C.R.cy.oci) || nz(C.R.py.oci))));
+      let gcy = 0, gpy = 0, letter = 0;
+      blocks.forEach(([h, t]) => {
+        rows.push({ t: 'h3', l: `(${'abcdefgh'[letter++]}) ${t}` });
+        const ls = noteLines([h]);
+        const put = x => { rows.push({ t: 'row', l: x.l, cy: x.cy, py: x.py, i: 1 }); if (det) x.ldg.forEach(y => y.l !== x.l && rows.push({ t: 'ldg', l: y.l, cy: y.cy, py: y.py, i: 1 })); };
+        ls.filter(x => !/^less/i.test(x.l)).forEach(put);
+        let cy = C.d(h, 'cy'), py = C.d(h, 'py');
+        if (h === 'RS_PL') { rows.push({ t: 'row', l: 'Add: Profit / (loss) for the year', cy: C.R.cy.pat, py: C.R.py.pat, i: 1 }); cy += C.R.cy.pat; py += C.R.py.pat; }
+        if (h === 'RS_OCI' && IND) { rows.push({ t: 'row', l: 'Add: Other comprehensive income for the year', cy: C.R.cy.oci, py: C.R.py.oci, i: 1 }); cy += C.R.cy.oci; py += C.R.py.oci; }
+        ls.filter(x => /^less/i.test(x.l)).forEach(put);
+        rows.push({ t: 'tot', l: 'Closing balance', cy, py, i: 1 });
+        gcy += cy; gpy += py;
+      });
+      rows.push({ t: 'gt', l: 'Total', cy: gcy, py: gpy });
+    } else if (n.kind === 'parts') {
+      let tcy = 0, tpy = 0;
+      n.def.parts.forEach(x => { rows.push({ t: 'h3', l: x.l }); const [a, b] = addLines(x.h, 1, true, 'Sub-total'); tcy += a; tpy += b; });
+      rows.push({ t: 'gt', l: 'Total', cy: tcy, py: tpy });
+    } else if (n.kind === 'chg') {
+      const ls = noteLines(['PL_CHG']);
+      ls.forEach(x => { rows.push({ t: 'row', l: x.l, cy: x.cy, py: x.py }); if (det) x.ldg.forEach(y => y.l !== x.l && rows.push({ t: 'ldg', l: y.l, cy: y.cy, py: y.py })); });
+      rows.push({ t: 'gt', l: '(Increase) / decrease in inventories', cy: C.R.cy.chg, py: C.R.py.chg });
+    } else if (n.kind === 'tax') {
+      [['Current tax', 'tc'], ['Deferred tax', 'td'], ['Tax adjustments of earlier years', 'tp']].forEach(([l, f]) => (nz(C.R.cy[f]) || nz(C.R.py[f])) && rows.push({ t: 'row', l, cy: C.R.cy[f], py: C.R.py[f] }));
+      rows.push({ t: 'gt', l: 'Total tax expense', cy: C.R.cy.tax, py: C.R.py.tax });
+      rows.push({ t: 'blank' }); rows.push({ t: 'h3', l: 'Effective tax rate' });
+      rows.push({ t: 'row', l: 'Profit before tax', cy: C.R.cy.pbt, py: C.R.py.pbt });
+      rows.push({ t: 'row', l: 'Effective tax rate (%)', cy: C.R.cy.pbt ? C.R.cy.tax / C.R.cy.pbt * 100 : null, py: C.R.py.pbt ? C.R.py.tax / C.R.py.pbt * 100 : null, pct: 1 });
+    } else if (n.kind === 'eps') {
+      rows.push({ t: 'row', l: 'Profit / (loss) for the year attributable to equity shareholders (₹)', cy: C.R.cy.pat, py: C.R.py.pat, raw: 1 });
+      rows.push({ t: 'row', l: 'Weighted average number of equity shares – basic', cy: +E.sharesCY || 0, py: +E.sharesPY || 0, cnt: 1 });
+      rows.push({ t: 'row', l: 'Weighted average number of equity shares – diluted', cy: (+E.sharesCY || 0) + (+E.dilCY || 0), py: +E.sharesPY || 0, cnt: 1 });
+      rows.push({ t: 'row', l: 'Basic earnings per share (₹)', cy: eps('cy', 'basic'), py: eps('py', 'basic'), eps: 1 });
+      rows.push({ t: 'row', l: 'Diluted earnings per share (₹)', cy: eps('cy', 'diluted'), py: eps('py', 'diluted'), eps: 1 });
+      rows.push({ t: 'row', l: 'Face value per share (₹)', cy: +E.fv || 0, py: +E.fv || 0, eps: 1 });
+    } else {
+      const heads = n.def.h;
+      if (heads.length > 1 && !['OCI'].includes(n.k) && heads.filter(h => nz(C.d(h, 'cy')) || nz(C.d(h, 'py'))).length > 1 && !['INT', 'CASH', 'NCI', 'OLTL', 'OCL', 'STP', 'STLA', 'OCA', 'LTLA'].includes('x')) {
+        let tcy = 0, tpy = 0; const used = heads.filter(h => nz(C.d(h, 'cy')) || nz(C.d(h, 'py')));
+        used.forEach(h => { rows.push({ t: 'h3', l: subHeadTitle(h) }); const [a, b] = addLines([h], 1, true, 'Sub-total'); tcy += a; tpy += b; });
+        rows.push({ t: 'gt', l: 'Total', cy: tcy, py: tpy });
+      } else {
+        const [a, b] = addLines(heads, 0, false);
+        rows.push({ t: 'gt', l: 'Total', cy: a, py: b });
+      }
+    }
+    out.push({ no: n.no, k: n.k, title: n.title, rows, text: proj.noteText[n.k] || '' });
+  });
+  return out;
+}
+function subHeadTitle(h) {
+  const m = { NCA_INT: 'Intangible assets', NCA_GW: 'Goodwill', CA_CASH: 'Cash and cash equivalents', CA_BANK: 'Other bank balances', NCA_INV: 'Non-current investments', NCA_INVP: 'Investment property', NCL_LEASE: 'Lease liabilities', NCL_OFL: 'Other financial liabilities', NCL_OTH: 'Other liabilities', CL_OFL: 'Other financial liabilities', CL_OCL: 'Other liabilities', CL_LEASE: 'Lease liabilities', CL_PROV: 'Provisions', CL_CTL: 'Provision for tax', CA_LOAN: 'Loans and advances', CA_CTA: 'Advance tax and TDS (net)', CA_OFA: 'Other financial assets', CA_OTH: 'Others', NCA_LOAN: 'Loans', NCA_OFA: 'Security deposits and other financial assets', PL_OCINR: 'Items that will not be reclassified to profit or loss', PL_OCIR: 'Items that will be reclassified to profit or loss', PL_EXC: 'Exceptional items', PL_EXT: 'Extraordinary items', PL_OI: 'Other income' };
+  return m[h] || H[h].l;
+}
+function defaultNote1() { const E = proj.entity; return `${E.name || 'The Company'} ("the Company") is a company domiciled in India and incorporated under the provisions of the Companies Act${E.cin ? ' (CIN: ' + E.cin + ')' : ''}. These financial statements were approved by the Board of Directors${E.signDate ? ' on ' + longDate(E.signDate) : ''}.`; }
+function defaultNote2() {
+  return C?.IND || proj.fw === 'IND'
+    ? `(a) Basis of preparation\nThese financial statements have been prepared in accordance with the Indian Accounting Standards (Ind AS) notified under Section 133 of the Companies Act, 2013 read with the Companies (Indian Accounting Standards) Rules, 2015 (as amended), and the presentation requirements of Division II of Schedule III to the Act. They have been prepared on the historical cost basis, except for certain financial instruments measured at fair value.\n\n(b) Use of estimates\nThe preparation of financial statements requires management to make judgements, estimates and assumptions that affect the reported amounts. Actual results may differ from these estimates.\n\n(c) Current / non-current classification\nAssets and liabilities are classified as current or non-current based on the Company's normal operating cycle of 12 months.\n\n(d) Revenue recognition\nRevenue from contracts with customers is recognised when control of goods or services is transferred, at the amount of consideration expected to be received, in accordance with Ind AS 115.\n\n(e) Property, plant and equipment\nPPE is stated at cost less accumulated depreciation and impairment. Depreciation is provided on the written down value / straight line method over the useful lives prescribed in Schedule II to the Act.\n\n(f) Income taxes\nTax expense comprises current and deferred tax. Deferred tax is recognised on temporary differences using the balance sheet approach under Ind AS 12.`
+    : `(a) Basis of preparation\nThese financial statements have been prepared under the historical cost convention on the accrual basis of accounting, in accordance with the generally accepted accounting principles in India, including the Accounting Standards specified under Section 133 of the Companies Act, 2013 read with the Companies (Accounting Standards) Rules, 2021, and the presentation requirements of Division I of Schedule III to the Act.\n\n(b) Use of estimates\nThe preparation of financial statements requires management to make estimates and assumptions that affect the reported amounts. Differences between actual results and estimates are recognised in the period in which they become known.\n\n(c) Current / non-current classification\nAll assets and liabilities are classified as current or non-current as per the criteria set out in Schedule III, based on an operating cycle of 12 months.\n\n(d) Revenue recognition\nRevenue from sale of goods is recognised on transfer of significant risks and rewards of ownership to the buyer, in accordance with AS 9.\n\n(e) Property, plant and equipment and depreciation\nPPE is stated at cost less accumulated depreciation. Depreciation is provided on the written down value / straight line method at rates based on the useful lives prescribed in Schedule II to the Act.\n\n(f) Inventories\nInventories are valued at the lower of cost and net realisable value, in accordance with AS 2.\n\n(g) Taxes on income\nTax expense comprises current tax and deferred tax. Deferred tax is recognised on timing differences in accordance with AS 22.`;
+}
+
+/* ---------------- HTML RENDER ---------------- */
+function headerHTML(title, colLabel) {
+  const E = proj.entity;
+  return `<div class="co">${esc(E.name || 'Company name')}</div>${E.cin ? `<div class="cin">CIN: ${esc(E.cin)}</div>` : ''}<div class="ttl">${esc(title)}</div><div class="unit">(All amounts in ${UNITS[E.unit][1]}, unless otherwise stated)</div>`;
+}
+function colHead(kind, noteCol = true) {
+  const E = proj.entity, w = kind === 'bs' ? 'As at' : 'Year ended';
+  return `<thead><tr><th>Particulars</th>${noteCol ? '<th class="nt">Note No.</th>' : ''}<th>${w} ${longDate(E.fyEnd)}</th><th>${w} ${longDate(E.pyEnd)}</th></tr></thead>`;
+}
+function valFmt(r, p) {
+  const v = r[p]; if (v === null || v === undefined) return '';
+  if (r.eps) return v === null ? '' : (Math.abs(v) < 1e-9 ? '-' : (v < 0 ? '(' + Math.abs(v).toFixed(2) + ')' : v.toFixed(2)));
+  if (r.pct) return v.toFixed(2) + '%';
+  if (r.cnt) return Math.round(v).toLocaleString('en-IN');
+  if (r.raw) return fmtR(v);
+  const a = r['adj' + (p === 'cy' ? 'Cy' : 'Py')];
+  if (a) { const d = 10 ** dec(); const x = Math.round((rnd(v) + a) * d) / d; const s = Math.abs(x).toLocaleString(['thousands', 'millions'].includes(proj.entity.unit) ? 'en-US' : 'en-IN', { minimumFractionDigits: dec(), maximumFractionDigits: dec() }); return Math.abs(x) < 1e-9 ? '-' : x < 0 ? '(' + s + ')' : s; }
+  return fmt(v);
+}
+function rowsHTML(rows, noteCol = true) {
+  return rows.map(r => {
+    if (r.t === 'blank') return `<tr class="blank"><td colspan="${noteCol ? 4 : 3}"></td></tr>`;
+    const cls = [r.t === 'h1' ? 'h1' : r.t === 'h2' ? 'h2' : r.t === 'h3' ? 'h3' : '', r.t === 'tot' ? 'tot' : '', r.t === 'gt' ? 'gt' : '', r.t === 'ldg' ? 'ldg' : '', r.cls || ''].join(' ');
+    const ind = r.i ? ` class="i${Math.min(r.i, 3)}"` : '';
+    const vals = (r.t === 'h1' || r.t === 'h2' || (r.t === 'h3' && r.cy === undefined)) && r.cy === undefined ? '<td class="v"></td><td class="v"></td>' : `<td class="v">${valFmt(r, 'cy')}</td><td class="v">${valFmt(r, 'py')}</td>`;
+    return `<tr class="${cls}"><td${ind}>${esc(r.l)}</td>${noteCol ? `<td class="nt">${r.n || ''}</td>` : ''}${vals}</tr>`;
+  }).join('');
+}
+function signHTML() {
+  const E = proj.entity;
+  return `<div class="sign"><div>As per our report of even date<br>For <b>${esc(E.firm || '________________')}</b><br>Chartered Accountants<br>Firm Registration No. ${esc(E.frn || '________')}<div class="gap"></div><b>${esc(E.partner || '________________')}</b><br>Partner<br>Membership No. ${esc(E.mno || '________')}${E.udin ? '<br>UDIN: ' + esc(E.udin) : ''}<br>Place: ${esc(E.place || '')}<br>Date: ${E.signDate ? longDate(E.signDate) : ''}</div>
+    <div class="r">For and on behalf of the Board of Directors of<br><b>${esc(E.name || '________________')}</b><div class="gap"></div><b>${esc(E.dir1 || 'Director')}</b><br>Director${E.dir1 ? '' : ' (DIN: ________)'}<div class="gap"></div><b>${esc(E.dir2 || 'Director')}</b><br>Director${E.cfo ? `<div class="gap"></div><b>${esc(E.cfo)}</b><br>Chief Financial Officer / Company Secretary` : ''}<br>Place: ${esc(E.place || '')}<br>Date: ${E.signDate ? longDate(E.signDate) : ''}</div></div>`;
+}
+const T = () => ({
+  bs: 'Balance Sheet as at ' + longDate(proj.entity.fyEnd),
+  pl: 'Statement of Profit and Loss for the year ended ' + longDate(proj.entity.fyEnd),
+  cf: (C.IND ? 'Statement of Cash Flows' : 'Cash Flow Statement') + ' for the year ended ' + longDate(proj.entity.fyEnd),
+  soce: 'Statement of Changes in Equity for the year ended ' + longDate(proj.entity.fyEnd),
+  notes: 'Notes to the financial statements for the year ended ' + longDate(proj.entity.fyEnd),
+});
+let M = {};   // models
+function paperBS() { return `<div class="paper fit" data-s="bs">${headerHTML(T().bs)}<table class="fs">${colHead('bs')}<tbody>${rowsHTML(M.bs)}</tbody></table><div class="foot-note">The accompanying notes 1 to ${M.notes.length ? M.notes[M.notes.length - 1].no : 2} form an integral part of these financial statements.</div>${signHTML()}</div>`; }
+function paperPL() { return `<div class="paper fit" data-s="pl">${headerHTML(T().pl)}<table class="fs">${colHead('pl')}<tbody>${rowsHTML(M.pl)}</tbody></table><div class="foot-note">The accompanying notes 1 to ${M.notes.length ? M.notes[M.notes.length - 1].no : 2} form an integral part of these financial statements.</div>${signHTML()}</div>`; }
+function paperCF() {
+  const cf = M.cf;
+  const pyNote = cf.hasPY ? '' : `<div class="foot-note"><i>Previous year figures of the cash flow statement require balances as at the beginning of the previous year. Add a "Year before PY" balance column when importing the TB to show them.</i></div>`;
+  return `<div class="paper fit" data-s="cf">${headerHTML(T().cf)}<table class="fs">${colHead('pl', false)}<tbody>${rowsHTML(cf.rows, false)}</tbody></table>
+    <div class="foot-note">Note: The above statement has been prepared under the indirect method as set out in ${C.IND ? 'Ind AS 7, Statement of Cash Flows' : 'AS 3, Cash Flow Statements'}.</div>${pyNote}${signHTML()}</div>`;
+}
+function paperSOCE() {
+  const s = M.soce; if (!s) return '';
+  const block = (rows) => `<table class="fs soce"><thead><tr><th style="text-align:left">Particulars</th>${s.cols.map(c => `<th>${esc(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.c === 'tot' ? 'tot' : r.c === 'b' ? 'b' : ''}"><td>${esc(r.l)}</td>${r.v.map(v => `<td class="v">${fmt(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const sc = (x, a, b) => `<table class="fs" style="margin-bottom:8px"><thead><tr><th>Particulars</th><th>Amount</th></tr></thead><tbody><tr><td>Balance as at ${a}</td><td class="v">${fmt(x.open)}</td></tr><tr><td>Changes in equity share capital during the year</td><td class="v">${fmt(x.close - x.open)}</td></tr><tr class="tot"><td>Balance as at ${b}</td><td class="v">${fmt(x.close)}</td></tr></tbody></table>`;
+  return `<div class="paper fit" data-s="soce">${headerHTML(T().soce)}
+    <div class="note-title">A. Equity share capital</div>${sc(s.sc, longDate(proj.entity.pyEnd), longDate(proj.entity.fyEnd))}${s.scPY ? sc(s.scPY, 'the beginning of the previous year', longDate(proj.entity.pyEnd)) : ''}
+    <div class="note-title" style="margin-top:10px">B. Other equity</div>${s.py ? `<div style="font-size:11.5px;margin:4px 0"><i>For the previous year</i></div>${block(s.py)}<div style="font-size:11.5px;margin:8px 0 4px"><i>For the current year</i></div>` : ''}${block(s.cy)}
+    ${signHTML()}</div>`;
+}
+function paperNotes() {
+  return `<div class="paper flow" data-s="notes">${headerHTML(T().notes)}${M.notes.map(n => `
+    <div class="note-block"><div class="note-title">${n.no}. ${esc(n.title)}</div>
+    ${n.rows.length ? `<table class="fs">${colHead(['SC', 'RES', 'LTB', 'DTL', 'OLTL', 'LTP', 'STB', 'TP', 'OCL', 'STP', 'PPE', 'INT', 'CWIP', 'IAUD', 'NCI', 'DTA', 'LTLA', 'ONCA', 'CI', 'INVT', 'TR', 'CASH', 'STLA', 'OCA', 'GW', 'INVP', 'NCL', 'NCOF', 'OBB', 'CL', 'COF', 'CTA', 'NLL', 'NOFL', 'ONCL', 'CLL', 'COFL', 'CTL', 'MSW', 'SAP'].includes(n.k) ? 'bs' : 'pl', false)}<tbody>${rowsHTML(n.rows, false)}</tbody></table>` : ''}
+    ${n.text ? `<div class="note-text">${esc(n.text)}</div>` : ''}</div>`).join('')}${signHTML()}</div>`;
+}
+
+/* ---------------- VIEWS ---------------- */
+const TITLES = { setup: ['Entity & settings', 'Company details, signatures and accounting policies'], map: ['Trial balance & mapping', 'Map every ledger to a Schedule III head'], adj: ['Adjustments', 'Year-end journals on top of the TB'], checks: ['Checks', 'Validation before you print'], bs: ['Balance sheet', ''], pl: ['Statement of profit and loss', ''], cf: ['Cash flow statement', 'Indirect method'], soce: ['Statement of changes in equity', 'Ind AS only'], notes: ['Notes to financial statements', ''] };
+let view = 'setup';
+function switchView(v) {
+  if (v === 'soce' && proj.fw !== 'IND') v = 'bs';
+  view = v;
+  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.v === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'v-' + v));
+  $('pTitle').textContent = TITLES[v][0]; $('pSub').textContent = TITLES[v][1] || (proj.fw === 'IND' ? 'Division II · Ind AS' : 'Division I · Accounting Standards');
+  const needData = ['bs', 'pl', 'cf', 'soce', 'notes', 'map', 'adj', 'checks'].includes(v) && !proj.ledgers.length;
+  $('emptyMsg').style.display = needData ? 'block' : 'none';
+  if (needData) document.querySelectorAll('.view').forEach(s => s.classList.remove('active'));
+}
+function renderAll() {
+  compute(); assignNotes();
+  M = { bs: buildBS(), pl: buildPL(), cf: buildCF(), soce: buildSOCE(), notes: buildNotes() };
+  document.querySelectorAll('#fwSeg button').forEach(b => b.classList.toggle('on', b.dataset.fw === proj.fw));
+  $('navSoce').style.display = proj.fw === 'IND' ? '' : 'none';
+  $('printWhich').querySelector('[value=soce]').hidden = proj.fw !== 'IND';
+  renderSetup(); renderMap(); renderAdj(); renderChecks();
+  const R = C.R;
+  const bsOk = Math.abs(R.cy.diff) < 1 && Math.abs(R.py.diff) < 1;
+  $('bsBanner').innerHTML = banner(bsOk, bsOk ? 'Balance sheet tallies for both years.' : `Balance sheet does not tally. Difference: CY ${fmtR(R.cy.diff)} · PY ${fmtR(R.py.diff)} (₹). ${C.unmapped.length ? `<a href="#" onclick="gotoUnmapped();return false">${C.unmapped.length} unmapped ledger(s)</a>.` : 'Check the TB difference in Checks.'}`);
+  $('plBanner').innerHTML = banner(!C.unmapped.some(l => !isBS(l.head)), C.unmapped.length ? `${C.unmapped.length} unmapped ledger(s) are not included. <a href="#" onclick="gotoUnmapped();return false">Map them</a>.` : 'All ledgers mapped.');
+  const cfOk = Math.abs(M.cf.diff) < 1;
+  $('cfBanner').innerHTML = banner(cfOk, cfOk ? 'Cash flow reconciles to the closing cash and cash equivalents.' : `Cash flow does not reconcile by ₹${fmtR(M.cf.diff)}. This usually means the balance sheet doesn't tally or ledgers are unmapped.`);
+  $('bsOut').innerHTML = paperBS(); $('plOut').innerHTML = paperPL(); $('cfOut').innerHTML = paperCF(); $('soceOut').innerHTML = paperSOCE(); $('notesOut').innerHTML = paperNotes();
+  renderNoteCtl();
+  const E = proj.entity;
+  $('sideInfo').innerHTML = proj.ledgers.length ? `<b>${esc(E.name || 'Untitled')}</b><br>${proj.ledgers.length} ledgers · ${proj.adj.length} adjustments<br>FY ending ${longDate(E.fyEnd)}<br>${proj.fw === 'IND' ? 'Ind AS · Division II' : 'AS · Division I'}` : 'No trial balance loaded';
+  const um = C.unmapped.length; $('bMap').style.display = proj.ledgers.length ? '' : 'none'; $('bMap').textContent = um ? um : '✓'; $('bMap').className = 'badge' + (um ? '' : ' ok');
+  save();
+}
+const banner = (ok, msg) => `<div class="banner ${ok ? 'ok' : 'bad'}">${ok ? '✓' : '⚠'} <span>${msg}</span></div>`;
+function gotoUnmapped() { $('mFilter').value = 'unmapped'; switchView('map'); renderMap(); }
+
+/* setup */
+function renderSetup() {
+  document.querySelectorAll('[data-e]').forEach(el => { if (document.activeElement !== el) el.value = proj.entity[el.dataset.e] ?? ''; });
+  $('v-setup').querySelector('[data-e=note2]').placeholder = defaultNote2();
+  $('v-setup').querySelector('[data-e=note1]').placeholder = defaultNote1();
+}
+document.querySelectorAll('[data-e]').forEach(el => el.addEventListener('change', () => {
+  const k = el.dataset.e; proj.entity[k] = el.value;
+  if (k === 'fyEnd' && el.value) { const [y, m, d] = el.value.split('-'); proj.entity.pyEnd = `${+y - 1}-${m}-${d}`; }
+  renderAll();
+}));
+
+/* mapping table */
+const headOpts = (() => {
+  const secs = [...new Set(HEADS.map(h => h.s))];
+  return '<option value="">— not mapped —</option>' + secs.map(s => `<optgroup label="${s}">${HEADS.filter(h => h.s === s).map(h => `<option value="${h.c}">${esc(h.l)}</option>`).join('')}</optgroup>`).join('');
+})();
+$('bulkHead').innerHTML = headOpts; $('mHeadFilter').innerHTML = '<option value="">Any head</option>' + HEADS.map(h => `<option value="${h.c}">${esc(h.l)}</option>`).join('');
+const sel = new Set();
+function signWarn(l) {
+  if (!l.head || !isBS(l.head)) return '';
+  const b = bal(l, 'cy') || bal(l, 'py'); const side = H[l.head].side;
+  if (/depreciation|amorti|provision|allowance|impair|less/i.test(l.name + ' ' + l.sub)) return '';
+  if (side === 'A' && b < -0.5) return 'Credit balance under an asset head. Reclassify? (e.g. overdrawn bank → borrowings, advance from customer → liabilities)';
+  if ((side === 'L') && b > 0.5) return 'Debit balance under a liability head. Reclassify? (e.g. debit-balance creditor → advances)';
+  return '';
+}
+function renderMap() {
+  if (!proj.ledgers.length) return;
+  const q = $('mSearch').value.toLowerCase(), f = $('mFilter').value, hf = $('mHeadFilter').value;
+  const list = proj.ledgers.filter(l => (!q || (l.name + ' ' + l.group).toLowerCase().includes(q)) && (!hf || l.head === hf)
+    && (f === 'all' || (f === 'unmapped' && !l.head) || (f === 'warn' && signWarn(l)) || (f === 'bs' && isBS(l.head)) || (f === 'pl' && l.head && !isBS(l.head))));
+  const tb = C.tb;
+  $('mapKpis').innerHTML = [
+    kpi('Ledgers', proj.ledgers.length, `${proj.ledgers.filter(l => l.head).length} mapped`),
+    kpi('Unmapped', C.unmapped.length, C.unmapped.length ? 'Must be mapped' : 'All done', C.unmapped.length ? 'bad' : 'ok'),
+    kpi('TB difference – CY', Math.abs(tb.cy) < 1 ? 'Tallied' : drcr(tb.cy), 'Σ Dr − Σ Cr incl. adjustments', Math.abs(tb.cy) < 1 ? 'ok' : 'bad'),
+    kpi('TB difference – PY', Math.abs(tb.py) < 1 ? 'Tallied' : drcr(tb.py), C.hasPY ? '' : 'No PY balances', Math.abs(tb.py) < 1 ? 'ok' : 'bad'),
+    kpi('Sign warnings', proj.ledgers.filter(signWarn).length, 'Possible reclassifications'),
+  ].join('');
+  const subs = new Set(proj.ledgers.map(l => l.sub).filter(Boolean)); ['Secured – Term loans from banks', 'Unsecured – Loans from directors', 'Secured – Cash credit / overdraft from banks', 'Current maturities of long-term borrowings', 'Statutory dues payable', 'Advances from customers', 'Employee benefits payable', 'Balances with government authorities', 'Prepaid expenses', 'Cash on hand', 'Balances with banks – in current accounts', 'Salaries, wages and bonus', 'Contribution to provident and other funds', 'Staff welfare expenses', 'Interest expense', 'Payment to auditors', 'Power and fuel', 'Rent', 'Repairs and maintenance', 'Insurance', 'Rates and taxes', 'Legal and professional charges', 'Miscellaneous expenses', 'Less: Accumulated depreciation', 'Unsecured, considered good', 'Less: Allowance for doubtful debts'].forEach(s => subs.add(s));
+  $('subList').innerHTML = [...subs].map(s => `<option value="${esc(s)}">`).join('');
+  const shown = list.slice(0, 1500);
+  $('mapTable').innerHTML = `<thead><tr><th><input type="checkbox" id="selAll"></th><th>Ledger</th><th>TB group</th><th class="r">Current year</th><th class="r">Previous year</th><th>Schedule III head</th><th>Note sub-group</th><th></th></tr></thead><tbody>${shown.map(l => {
+    const w = signWarn(l), adj = A[l.name.toLowerCase()];
+    return `<tr data-id="${l.id}"><td><input type="checkbox" class="sel" ${sel.has(l.id) ? 'checked' : ''}></td><td>${esc(l.name)}${adj ? ' <span class="tag" title="Includes adjustment journals">adj</span>' : ''}${w ? `<div class="warn">⚠ ${esc(w)}</div>` : ''}</td><td style="color:var(--text-2)">${esc(l.group)}</td>
+      <td class="r">${drcr(bal(l, 'cy'))}</td><td class="r">${drcr(bal(l, 'py'))}</td>
+      <td><select class="hd ${l.head ? '' : 'unmapped'}">${headOpts.replace(`value="${l.head}"`, `value="${l.head}" selected`)}</select></td>
+      <td><input class="sub" list="subList" value="${esc(l.sub)}" placeholder="${esc(l.name)}"></td><td><button class="btn small" data-del title="Delete ledger">✕</button></td></tr>`;
+  }).join('')}</tbody>`;
+  if (list.length > shown.length) $('mapTable').insertAdjacentHTML('beforeend', `<tfoot><tr><td colspan="8">Showing first 1,500 of ${list.length}. Use search to narrow.</td></tr></tfoot>`);
+  $('selAll').onchange = e => { shown.forEach(l => e.target.checked ? sel.add(l.id) : sel.delete(l.id)); renderMap(); updBulk(); };
+  updBulk();
+}
+function kpi(l, v, f, c = '') { return `<div class="kpi ${c}"><div class="label">${l}</div><div class="value">${v}</div><div class="foot">${f || ''}</div></div>`; }
+$('mapTable').addEventListener('change', e => {
+  const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+  const l = proj.ledgers.find(x => x.id === +tr.dataset.id);
+  if (e.target.classList.contains('hd')) { l.head = e.target.value; if (!l.sub && l.head) l.sub = autoSub(l, l.head); remember(l); renderAll(); }
+  else if (e.target.classList.contains('sub')) { l.sub = e.target.value.trim(); remember(l); renderAll(); }
+  else if (e.target.classList.contains('sel')) { e.target.checked ? sel.add(l.id) : sel.delete(l.id); updBulk(); }
+});
+$('mapTable').addEventListener('click', e => { if (e.target.hasAttribute('data-del')) { const id = +e.target.closest('tr').dataset.id; const l = proj.ledgers.find(x => x.id === id); if (confirm('Delete ledger "' + l.name + '"?')) { proj.ledgers = proj.ledgers.filter(x => x.id !== id); renderAll(); } } });
+function updBulk() { $('bulkBar').style.display = sel.size ? 'flex' : 'none'; $('bulkCount').textContent = sel.size + ' ledger(s)'; }
+function clearSel() { sel.clear(); renderMap(); }
+function applyBulk() { const h = $('bulkHead').value, s = $('bulkSub').value.trim(); proj.ledgers.forEach(l => { if (sel.has(l.id)) { l.head = h; if (s) l.sub = s; else if (h) l.sub = autoSub(l, h); remember(l); } }); sel.clear(); $('bulkSub').value = ''; renderAll(); toast('Mapping applied'); }
+['mSearch', 'mFilter', 'mHeadFilter'].forEach(id => $(id).addEventListener(id === 'mSearch' ? 'input' : 'change', renderMap));
+function addLedgerPrompt() { const n = prompt('New ledger name'); if (!n) return; const l = { id: ++seq, name: n.trim(), group: '(Manual)', cy: 0, py: 0, ppy: 0, head: '', sub: '' }; mapOne(l); proj.ledgers.push(l); renderAll(); toast('Ledger added. Enter its balance through Adjustments.'); }
+function exportMapping() { dl('mapping.json', JSON.stringify(proj.ledgers.map(l => ({ name: l.name, head: l.head, sub: l.sub })), null, 1), 'application/json'); }
+$('mapFile').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const arr = JSON.parse(t); let n = 0; arr.forEach(m => { const l = proj.ledgers.find(x => x.name.toLowerCase() === String(m.name).toLowerCase()); if (l && H[m.head]) { l.head = m.head; l.sub = m.sub || ''; remember(l); n++; } }); renderAll(); toast(n + ' mappings applied'); } catch { toast('Not a valid mapping file'); } }); e.target.value = ''; };
+
+/* adjustments */
+function renderAdj() {
+  $('ledgerNames').innerHTML = proj.ledgers.map(l => `<option value="${esc(l.name)}">`).join('');
+  $('adjTable').innerHTML = `<thead><tr><th>#</th><th>Year</th><th>Debit</th><th>Credit</th><th class="r">Amount (₹)</th><th>Narration</th><th></th></tr></thead><tbody>${proj.adj.length ? proj.adj.map((j, i) => `<tr><td>${i + 1}</td><td>${j.p === 'cy' ? 'Current' : 'Previous'}</td><td>${esc(j.dr)}</td><td>${esc(j.cr)}</td><td class="r">${fmtR(+j.amt)}</td><td>${esc(j.narr)}</td><td><button class="btn small" onclick="delAdj(${i})">✕</button></td></tr>`).join('') : '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-2)">No adjustments yet</td></tr>'}</tbody>`;
+}
+function tplAdj(dr, cr, narr) { $('aDr').value = dr; $('aCr').value = cr; $('aNarr').value = narr; $('aAmt').focus(); }
+function ensureLedger(name) { if (!proj.ledgers.some(l => l.name.toLowerCase() === name.toLowerCase())) { const l = { id: ++seq, name, group: '(Adjustment)', cy: 0, py: 0, ppy: 0, head: '', sub: '' }; mapOne(l); proj.ledgers.push(l); return l; } }
+function addAdj() {
+  const dr = $('aDr').value.trim(), cr = $('aCr').value.trim(), amt = parseFloat($('aAmt').value);
+  if (!dr || !cr || !amt) { toast('Enter debit ledger, credit ledger and amount'); return; }
+  if (dr.toLowerCase() === cr.toLowerCase()) { toast('Debit and credit ledgers must differ'); return; }
+  const created = [ensureLedger(dr), ensureLedger(cr)].filter(Boolean);
+  proj.adj.push({ p: $('aP').value, dr, cr, amt, narr: $('aNarr').value.trim() });
+  ['aDr', 'aCr', 'aAmt', 'aNarr'].forEach(id => $(id).value = '');
+  renderAll();
+  const um = created.filter(l => !l.head);
+  toast(created.length ? `Posted. New ledger(s): ${created.map(l => l.name + (l.head ? ' → ' + H[l.head].l : ' (unmapped)')).join(', ')}` : 'Adjustment posted', 6000);
+}
+function delAdj(i) { proj.adj.splice(i, 1); renderAll(); }
+
+/* checks */
+function renderChecks() {
+  const R = C.R, items = [];
+  const it = (st, t, d) => items.push(`<li><span class="st ${st}">${st === 'ok' ? '✓' : st === 'bad' ? '✕' : '!'}</span><div><b>${t}</b>${d ? `<div style="color:var(--text-2);font-size:12.5px;margin-top:2px">${d}</div>` : ''}</div></li>`);
+  it(Math.abs(C.tb.cy) < 1 ? 'ok' : 'bad', 'Trial balance – current year', Math.abs(C.tb.cy) < 1 ? 'Debits equal credits.' : 'Difference ' + drcr(C.tb.cy) + '. Check for group totals imported along with ledgers, or one-sided adjustments.');
+  if (C.hasPY) it(Math.abs(C.tb.py) < 1 ? 'ok' : 'bad', 'Trial balance – previous year', Math.abs(C.tb.py) < 1 ? 'Debits equal credits.' : 'Difference ' + drcr(C.tb.py));
+  else it('wn', 'No previous year balances', 'Schedule III requires comparative figures. Import a TB with PY columns.');
+  it(C.unmapped.length ? 'bad' : 'ok', 'Ledger mapping', C.unmapped.length ? `${C.unmapped.length} ledger(s) not mapped: ${C.unmapped.slice(0, 6).map(l => esc(l.name)).join(', ')}${C.unmapped.length > 6 ? '…' : ''} <a href="#" onclick="gotoUnmapped();return false">Map now</a>` : 'Every ledger with a balance is mapped.');
+  const ex = proj.ledgers.filter(l => l.head === 'EXCL' && (nz(bal(l, 'cy')) || nz(bal(l, 'py'))));
+  if (ex.length) it('bad', 'Excluded ledgers with balances', ex.map(l => esc(l.name)).join(', ') + '. These are left out, so the balance sheet won’t tally.');
+  it(Math.abs(R.cy.diff) < 1 ? 'ok' : 'bad', 'Balance sheet – current year', Math.abs(R.cy.diff) < 1 ? `Total ₹${fmtR(R.cy.totA)}` : 'Assets − (Equity + Liabilities) = ₹' + fmtR(R.cy.diff));
+  if (C.hasPY) it(Math.abs(R.py.diff) < 1 ? 'ok' : 'bad', 'Balance sheet – previous year', Math.abs(R.py.diff) < 1 ? `Total ₹${fmtR(R.py.totA)}` : 'Difference ₹' + fmtR(R.py.diff));
+  it(Math.abs(M.cf.diff) < 1 ? 'ok' : 'bad', 'Cash flow reconciliation', Math.abs(M.cf.diff) < 1 ? 'Net cash flow agrees with the change in cash and cash equivalents.' : 'Unreconciled ₹' + fmtR(M.cf.diff));
+  const sw = proj.ledgers.filter(signWarn); if (sw.length) it('wn', `${sw.length} balance(s) on the "wrong" side`, sw.slice(0, 6).map(l => esc(l.name)).join(', ') + ' — consider reclassifying (Schedule III requires gross presentation).');
+  if (!C.IND && ['PL_OCINR', 'PL_OCIR', 'PL_OCINRT', 'PL_OCIRT', 'RS_OCI'].some(h => nz(C.d(h, 'cy')))) it('wn', 'OCI heads used under AS', 'AS has no other comprehensive income. These amounts are shown under Other income. Remap them.');
+  if (C.IND && nz(C.d('PL_EXT', 'cy'))) it('wn', 'Extraordinary items under Ind AS', 'Ind AS does not permit extraordinary items; shown under Exceptional items.');
+  if (!+proj.entity.sharesCY) it('wn', 'EPS not computed', 'Enter the weighted average number of equity shares in Entity & settings (AS 20 / Ind AS 33).');
+  if (!proj.entity.name) it('wn', 'Company name missing', 'Enter it in Entity & settings.');
+  if (C.d('CA_STK', 'cy') && !proj.ledgers.some(l => l.head === 'PL_CHG')) it('wn', 'Inventories without changes in inventories', 'Map opening stock / closing stock (P&L) ledgers to "Changes in inventories", or post a closing stock adjustment.');
+  if (nz(R.cy.pbt) && R.cy.tc === 0 && R.cy.pbt > 0) it('wn', 'No current tax for the year', 'Profit before tax is positive but no current tax is mapped. Post a tax provision if needed.');
+  it('wn', 'Disclosures not derived from the TB', 'Add these through Notes → disclosure text: share capital reconciliation and shareholding, security and repayment terms of borrowings, MSME dues, trade receivable and payable ageing, PPE movement schedule, contingent liabilities, related party transactions, additional regulatory information and ratios.');
+  $('checkList').innerHTML = items.join('');
+  const bad = items.filter(x => x.includes('st bad')).length;
+  $('bChk').style.display = proj.ledgers.length ? '' : 'none'; $('bChk').textContent = bad || '✓'; $('bChk').className = 'badge' + (bad ? '' : ' ok');
+}
+
+/* note controls */
+function renderNoteCtl() {
+  const ph = { SC: 'e.g. Authorised: 20,00,000 equity shares of ₹10 each. Reconciliation of shares outstanding, rights attached, shareholders holding more than 5%, shareholding of promoters…', LTB: 'Nature of security, terms of repayment, rate of interest, default if any…', STB: 'Security details, current maturities…', TP: 'Trade payables ageing schedule (Schedule III), MSME disclosures under MSMED Act, 2006…', TR: 'Trade receivables ageing schedule (Schedule III), undisputed / disputed…', PPE: 'Gross block / depreciation movement, title deeds not in company name, revaluation…', OTH: 'Payment to auditors: statutory audit, tax audit, other services. CSR expenditure details…', INVT: 'Inventories valued at lower of cost and NRV; break-up raw materials / WIP / finished goods…' };
+  const open = new Set([...document.querySelectorAll('#noteCtl details[open]')].map(d => d.dataset.k));
+  $('noteCtl').innerHTML = NOTES.map(n => `<details class="note-ctl" data-k="${n.k}" ${open.has(n.k) ? 'open' : ''}><summary>Note ${n.no} · ${esc(n.title)}</summary>
+    <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12.5px"><input type="checkbox" data-nd="${n.k}" ${proj.noteDetail[n.k] ? 'checked' : ''}> Show individual ledgers under each sub-group</label>
+    <textarea data-nt="${n.k}" placeholder="${esc(ph[n.k] || 'Additional disclosure text for this note (optional)')}">${esc(proj.noteText[n.k] || '')}</textarea></details>`).join('');
+}
+$('noteCtl').addEventListener('change', e => {
+  if (e.target.dataset.nd) { proj.noteDetail[e.target.dataset.nd] = e.target.checked; renderAll(); }
+  if (e.target.dataset.nt) { proj.noteText[e.target.dataset.nt] = e.target.value; renderAll(); }
+});
+
+/* ---------------- PRINT ---------------- */
+function preparePrint(which) {
+  const parts = { bs: paperBS, pl: paperPL, cf: paperCF, soce: paperSOCE, notes: paperNotes };
+  const seqP = which === 'all' ? ['bs', 'pl', ...(C.IND ? ['soce'] : []), 'cf', 'notes'] : [which];
+  const pa = $('printArea');
+  pa.innerHTML = seqP.map(k => `<div class="pg">${parts[k]()}</div>`).join('');
+  const mmPx = $('mm').offsetHeight / 100;            // px per mm
+  const avail = 271 * mmPx;                          // A4 297mm − 2×12mm margins, small safety
+  pa.querySelectorAll('.paper.fit').forEach(p => { p.style.zoom = 1; const h = p.scrollHeight; if (h > avail) p.style.zoom = (avail / h).toFixed(3); });
+}
+$('printBtn').onclick = () => { if (!proj.ledgers.length) { toast('Load a trial balance first'); return; } preparePrint($('printWhich').value); setTimeout(() => window.print(), 60); };
+window.addEventListener('beforeprint', () => { if (!$('printArea').innerHTML && proj.ledgers.length) preparePrint('all'); });
+window.addEventListener('afterprint', () => { $('printArea').innerHTML = ''; });
+
+/* ---------------- EXCEL ---------------- */
+async function exportExcel() {
+  if (!proj.ledgers.length) { toast('Load a trial balance first'); return; }
+  if (typeof ExcelJS === 'undefined') { toast('Excel library did not load. Check your internet connection.'); return; }
+  const E = proj.entity, wb = new ExcelJS.Workbook(); wb.creator = 'FinStatements';
+  const nfmt = dec() ? '#,##0.00;(#,##0.00);"-"' : '#,##0;(#,##0);"-"';
+  const F = { name: 'Times New Roman', size: 10 };
+  const thin = { style: 'thin' };
+  const sheet = (name, title, rows, opt = {}) => {
+    const ws = wb.addWorksheet(name, { pageSetup: { paperSize: 9, orientation: opt.landscape ? 'landscape' : 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: opt.flow ? 0 : 1, margins: { left: .5, right: .5, top: .6, bottom: .6, header: .3, footer: .3 } }, views: [{ showGridLines: false }] });
+    const ncols = opt.cols || (opt.noNote ? 3 : 4);
+    ws.columns = opt.widths || (opt.noNote ? [{ width: 70 }, { width: 18 }, { width: 18 }] : [{ width: 62 }, { width: 9 }, { width: 18 }, { width: 18 }]);
+    const merged = (txt, style = {}) => { const r = ws.addRow([txt]); ws.mergeCells(r.number, 1, r.number, ncols); r.getCell(1).alignment = { horizontal: style.align || 'center', wrapText: true }; r.getCell(1).font = { ...F, bold: !!style.bold, italic: !!style.italic, size: style.size || 10 }; if (style.h) r.height = style.h; return r; };
+    merged((E.name || 'Company name').toUpperCase(), { bold: true, size: 13 });
+    if (E.cin) merged('CIN: ' + E.cin, { size: 9 });
+    merged(title, { bold: true, size: 11 });
+    merged(`(All amounts in ${UNITS[E.unit][1]}, unless otherwise stated)`, { italic: true, align: 'right', size: 9 });
+    return { ws, merged, ncols };
+  };
+  const hdrRow = (ws, labels, ncols) => { const r = ws.addRow(labels); r.eachCell((c, i) => { c.font = { ...F, bold: true }; c.alignment = { horizontal: i === 1 ? 'left' : (i === 2 && ncols === 4 ? 'center' : 'right'), vertical: 'bottom', wrapText: true }; c.border = { top: thin, bottom: thin }; }); r.height = 28; };
+  const toNum = v => (v === null || v === undefined) ? null : rnd(v);
+  const writeRows = (ws, rows, noteCol) => rows.forEach(r => {
+    if (r.t === 'blank') { ws.addRow([]); return; }
+    const vals = (r.cy === undefined && r.py === undefined) ? [null, null] : [r.eps ? (r.cy === null ? null : +(+r.cy).toFixed(2)) : r.cnt || r.raw || r.pct ? r.cy : toNum(r.cy), r.eps ? (r.py === null ? null : +(+r.py).toFixed(2)) : r.cnt || r.raw || r.pct ? r.py : toNum(r.py)];
+    if (r.adjCy) vals[0] = +(vals[0] + r.adjCy).toFixed(dec()); if (r.adjPy) vals[1] = +(vals[1] + r.adjPy).toFixed(dec());
+    const row = ws.addRow(noteCol ? [r.l, r.n || '', ...vals] : [r.l, ...vals]);
+    const bold = ['h1', 'h2', 'tot', 'gt'].includes(r.t) || /\bb\b/.test(r.cls || '');
+    row.getCell(1).font = { ...F, bold, italic: r.t === 'ldg' || /it/.test(r.cls || ''), size: r.t === 'ldg' ? 9 : 10 };
+    row.getCell(1).alignment = { indent: (r.i || 0) * 2 + (r.t === 'ldg' ? 4 : 0), wrapText: true, vertical: 'top' };
+    if (noteCol) { row.getCell(2).alignment = { horizontal: 'center' }; row.getCell(2).font = F; }
+    const c0 = noteCol ? 3 : 2;
+    [c0, c0 + 1].forEach(ci => { const c = row.getCell(ci); c.font = { ...F, bold }; c.numFmt = r.eps ? '0.00;(0.00);"-"' : r.cnt ? '#,##0' : r.raw ? '#,##0.00;(#,##0.00)' : r.pct ? '0.00"%"' : nfmt; c.alignment = { horizontal: 'right', vertical: 'top' };
+      if (r.t === 'tot') c.border = { top: thin, bottom: thin }; if (r.t === 'gt') c.border = { top: thin, bottom: { style: 'double' } }; if (/sum/.test(r.cls || '')) c.border = { top: thin }; });
+  });
+  const signRows = (ws, ncols) => {
+    ws.addRow([]);
+    const L = ['As per our report of even date', `For ${E.firm || '________________'}`, 'Chartered Accountants', `Firm Registration No. ${E.frn || '______'}`, '', '', E.partner || '________________', 'Partner', `Membership No. ${E.mno || '______'}`, E.udin ? 'UDIN: ' + E.udin : '', `Place: ${E.place || ''}`, `Date: ${E.signDate ? longDate(E.signDate) : ''}`];
+    const Rr = ['For and on behalf of the Board of Directors of', E.name || '', '', '', E.dir1 || 'Director', 'Director', '', '', E.dir2 || 'Director', 'Director', E.cfo ? E.cfo + ' (CFO / CS)' : '', ''];
+    L.forEach((t, i) => { const r = ws.addRow(ncols === 3 ? [t, Rr[i]] : [t, '', Rr[i]]); r.getCell(1).font = { ...F, size: 9, bold: i === 1 || i === 6 }; const rc = r.getCell(ncols === 3 ? 2 : 3); rc.font = { ...F, size: 9, bold: i === 1 || i === 4 || i === 8 }; rc.alignment = { horizontal: 'left' }; });
+  };
+  const yrs = k => [(k === 'bs' ? 'As at ' : 'Year ended ') + longDate(E.fyEnd), (k === 'bs' ? 'As at ' : 'Year ended ') + longDate(E.pyEnd)];
+  // BS
+  { const { ws, ncols } = sheet('Balance Sheet', T().bs, M.bs); hdrRow(ws, ['Particulars', 'Note No.', ...yrs('bs')], 4); writeRows(ws, M.bs, true); ws.addRow([]); ws.addRow(['The accompanying notes form an integral part of these financial statements.']).getCell(1).font = { ...F, size: 9, italic: true }; signRows(ws, ncols); }
+  { const { ws, ncols } = sheet('Profit and Loss', T().pl, M.pl); hdrRow(ws, ['Particulars', 'Note No.', ...yrs('pl')], 4); writeRows(ws, M.pl, true); ws.addRow([]); signRows(ws, ncols); }
+  if (M.soce) {
+    const s = M.soce, nc = s.cols.length + 2;
+    const { ws } = sheet('Changes in Equity', T().soce, [], { cols: nc, landscape: true, widths: [{ width: 46 }, ...s.cols.map(() => ({ width: 16 })), { width: 16 }] });
+    ws.addRow(['A. Equity share capital']).getCell(1).font = { ...F, bold: true };
+    [['Balance as at ' + longDate(E.pyEnd), s.sc.open], ['Changes during the year', s.sc.close - s.sc.open], ['Balance as at ' + longDate(E.fyEnd), s.sc.close]].forEach(([l, v], i) => { const r = ws.addRow([l, rnd(v)]); r.getCell(2).numFmt = nfmt; r.eachCell(c => c.font = { ...F, bold: i === 2 }); });
+    ws.addRow([]); ws.addRow(['B. Other equity']).getCell(1).font = { ...F, bold: true };
+    const blk = rows => { hdrRow(ws, ['Particulars', ...s.cols, 'Total'], nc); rows.forEach(r => { const row = ws.addRow([r.l, ...r.v.map(rnd)]); row.eachCell((c, i) => { c.font = { ...F, bold: r.c === 'tot' || r.c === 'b' }; if (i > 1) { c.numFmt = nfmt; if (r.c === 'tot') c.border = { top: thin, bottom: thin }; } }); }); };
+    if (s.py) { ws.addRow(['For the previous year']).getCell(1).font = { ...F, italic: true }; blk(s.py); ws.addRow([]); ws.addRow(['For the current year']).getCell(1).font = { ...F, italic: true }; }
+    blk(s.cy);
+  }
+  { const { ws, ncols } = sheet('Cash Flow', T().cf, M.cf.rows, { noNote: true }); hdrRow(ws, ['Particulars', ...yrs('pl')], 3); writeRows(ws, M.cf.rows, false); ws.addRow([]); ws.addRow([`Prepared under the indirect method as set out in ${C.IND ? 'Ind AS 7' : 'AS 3'}.`]).getCell(1).font = { ...F, size: 9, italic: true }; signRows(ws, ncols); }
+  { const { ws } = sheet('Notes', T().notes, [], { noNote: true, flow: true });
+    M.notes.forEach(n => {
+      ws.addRow([]); const t = ws.addRow([`${n.no}. ${n.title}`]); t.getCell(1).font = { ...F, bold: true, size: 11 };
+      if (n.rows.length) { hdrRow(ws, ['Particulars', ...yrs(['RES', 'SC', 'PPE'].includes(n.k) || NOTES.find(x => x.k === n.k)?.no < NOTES._bsEnd ? 'bs' : 'pl')], 3); writeRows(ws, n.rows, false); }
+      if (n.text) { const r = ws.addRow([n.text]); ws.mergeCells(r.number, 1, r.number, 3); r.getCell(1).alignment = { wrapText: true, vertical: 'top' }; r.getCell(1).font = { ...F, size: 9.5 }; r.height = Math.min(400, 13 * (n.text.split('\n').length + Math.ceil(n.text.length / 130))); }
+    }); }
+  { const ws = wb.addWorksheet('TB Mapping', { views: [{ state: 'frozen', ySplit: 1 }] });
+    ws.columns = [{ header: 'Ledger', width: 40 }, { header: 'TB group', width: 24 }, { header: 'CY balance (Dr+ / Cr−)', width: 20 }, { header: 'PY balance (Dr+ / Cr−)', width: 20 }, { header: 'Head code', width: 12 }, { header: 'Schedule III head', width: 50 }, { header: 'Note sub-group', width: 40 }];
+    ws.getRow(1).font = { bold: true };
+    proj.ledgers.forEach(l => { const r = ws.addRow([l.name, l.group, round2(bal(l, 'cy')), round2(bal(l, 'py')), l.head, H[l.head]?.l || 'NOT MAPPED', l.sub]); r.getCell(3).numFmt = r.getCell(4).numFmt = '#,##0.00;-#,##0.00'; });
+    const tr = ws.addRow(['Total', '', { formula: `SUM(C2:C${proj.ledgers.length + 1})` }, { formula: `SUM(D2:D${proj.ledgers.length + 1})` }]); tr.font = { bold: true };
+    ws.autoFilter = { from: 'A1', to: 'G1' };
+    if (proj.adj.length) { const wa = wb.addWorksheet('Adjustments'); wa.columns = [{ header: 'Year', width: 10 }, { header: 'Debit', width: 34 }, { header: 'Credit', width: 34 }, { header: 'Amount', width: 16 }, { header: 'Narration', width: 50 }]; wa.getRow(1).font = { bold: true }; proj.adj.forEach(j => wa.addRow([j.p.toUpperCase(), j.dr, j.cr, +j.amt, j.narr])); }
+  }
+  const buf = await wb.xlsx.writeBuffer();
+  dl(`${(E.name || 'Financial_Statements').replace(/[^\w]+/g, '_')}_FS_${E.fyEnd.slice(0, 4)}.xlsx`, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+$('xlsBtn').onclick = () => exportExcel().catch(e => toast('Excel export failed: ' + e.message));
+function dl(name, data, type) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+
+/* ---------------- PROJECT FILES ---------------- */
+$('saveBtn').onclick = () => dl(`${(proj.entity.name || 'project').replace(/[^\w]+/g, '_')}_FS_project.json`, JSON.stringify(proj), 'application/json');
+$('openBtn').onclick = () => $('openFile').click();
+$('openFile').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const p = JSON.parse(t); if (!p.ledgers) throw 0; proj = { fw: 'AS', noteDetail: {}, noteText: {}, adj: [], ...p, entity: { ...blankEntity(), ...p.entity } }; seq = proj.ledgers.reduce((m, l) => Math.max(m, l.id), 0); renderAll(); switchView('bs'); toast('Project opened'); } catch { toast('Not a valid project file'); } }); e.target.value = ''; };
+function newProject() { if (proj.ledgers.length && !confirm('Start a new project? Unsaved work on this computer will be cleared (mapping memory is kept).')) return; proj = { fw: proj.fw, entity: blankEntity(), ledgers: [], adj: [], noteDetail: {}, noteText: {} }; renderAll(); switchView('setup'); }
+$('tbFile').onchange = e => { readTBFile(e.target.files[0]); e.target.value = ''; };
+document.querySelectorAll('#fwSeg button').forEach(b => b.onclick = () => { proj.fw = b.dataset.fw; renderAll(); switchView(view); });
+document.querySelectorAll('.nav button').forEach(b => b.onclick = () => switchView(b.dataset.v));
+document.querySelectorAll('.overlay').forEach(o => o.onclick = e => { if (e.target === o) o.classList.remove('show'); });
+
+/* ---------------- SAMPLE ---------------- */
+function loadSample() {
+  if (proj.ledgers.length && !confirm('Replace the current project with the sample?')) return;
+  const L = 1e5;
+  // [name, group, CY, PY]  (Dr +, Cr −) in rupees
+  const rows = [
+    ['Equity Share Capital', 'Capital Account', -50 * L, -50 * L], ['Securities Premium', 'Reserves & Surplus', -20 * L, -20 * L], ['General Reserve', 'Reserves & Surplus', -25 * L, -20 * L],
+    ['Dividend Paid', 'Reserves & Surplus', 10 * L, 0], ['Transfer to General Reserve', 'Reserves & Surplus', 5 * L, 0],
+    ['Term Loan - HDFC Bank', 'Secured Loans', -60 * L, -80 * L], ['Cash Credit - SBI', 'Bank OD A/c', -52 * L, -45 * L], ['Loan from Directors', 'Unsecured Loans', -15 * L, -20 * L],
+    ['Deferred Tax Liability', 'Provisions', -5.1 * L, -4.2 * L], ['Provision for Gratuity', 'Provisions', -7.5 * L, -6 * L],
+    ['Bharat Suppliers', 'Sundry Creditors', -38 * L, -32 * L], ['Godavari Distributors (MSME)', 'Sundry Creditors', -9 * L, -12 * L], ['Coastal Packaging', 'Sundry Creditors', -6.4 * L, -5.1 * L],
+    ['GST Payable', 'Duties & Taxes', -4.2 * L, -3.5 * L], ['TDS Payable', 'Duties & Taxes', -1.4 * L, -1.1 * L], ['Salary Payable', 'Current Liabilities', -7 * L, -6 * L], ['Audit Fees Payable', 'Current Liabilities', -1.8 * L, -1.5 * L],
+    ['Advance from Customers', 'Current Liabilities', -2.5 * L, -4 * L], ['Provision for Income Tax', 'Provisions', -88 * L, -70 * L],
+    ['Land', 'Fixed Assets', 120 * L, 120 * L], ['Buildings', 'Fixed Assets', 120 * L, 120 * L], ['Plant & Machinery', 'Fixed Assets', 245 * L, 210 * L], ['Furniture & Fixtures', 'Fixed Assets', 18 * L, 15 * L], ['Computers', 'Fixed Assets', 11 * L, 8 * L],
+    ['Accumulated Depreciation', 'Fixed Assets', -142 * L, -110 * L], ['Computer Software', 'Fixed Assets', 6 * L, 6 * L], ['Accumulated Amortisation - Software', 'Fixed Assets', -3.6 * L, -2.4 * L], ['Capital Work-in-Progress', 'Fixed Assets', 12 * L, 0],
+    ['Investment in Liquid Mutual Fund', 'Investments', 25 * L, 10 * L], ['Security Deposits', 'Deposits (Asset)', 5.5 * L, 5 * L],
+    ['Closing Stock', 'Stock-in-Hand', 85 * L, 72 * L], ['Sri Lakshmi Traders', 'Sundry Debtors', 62 * L, 48 * L], ['Ramesh & Co', 'Sundry Debtors', 26 * L, 30 * L], ['Provision for Doubtful Debts', 'Sundry Debtors', -2.5 * L, -2 * L],
+    ['Cash', 'Cash-in-Hand', 0.9 * L, 1.2 * L], ['SBI Current A/c', 'Bank Accounts', null, 18 * L], ['Fixed Deposit - SBI', 'Bank Accounts', 30 * L, 20 * L],
+    ['Advance Tax & TDS Receivable', 'Loans & Advances (Asset)', 85 * L, 66 * L], ['Input GST', 'Duties & Taxes', 5.5 * L, 4 * L], ['Prepaid Insurance', 'Loans & Advances (Asset)', 1.4 * L, 1.2 * L], ['Staff Advances', 'Loans & Advances (Asset)', 1 * L, 0.8 * L],
+    ['Sales - Domestic', 'Sales Accounts', -1450 * L, -1280 * L], ['Sales - Export', 'Sales Accounts', -220 * L, -160 * L], ['Interest on Fixed Deposits', 'Indirect Incomes', -1.6 * L, -1.2 * L], ['Dividend from Mutual Fund', 'Indirect Incomes', -0.4 * L, -0.3 * L], ['Miscellaneous Income', 'Indirect Incomes', -0.5 * L, -0.6 * L],
+    ['Purchases - Trading Goods', 'Purchase Accounts', 990 * L, 870 * L], ['Opening Stock', 'Stock-in-Hand', 72 * L, 65 * L], ['Closing Stock (P&L)', 'Stock-in-Hand', -85 * L, -72 * L],
+    ['Freight Inward', 'Direct Expenses', 18 * L, 15 * L], ['Wages', 'Direct Expenses', 72 * L, 65 * L], ['Salaries & Bonus', 'Indirect Expenses', 110 * L, 98 * L], ['Contribution to PF & ESI', 'Indirect Expenses', 12 * L, 10.5 * L], ['Gratuity Expense', 'Indirect Expenses', 1.5 * L, 1.2 * L], ['Staff Welfare', 'Indirect Expenses', 4 * L, 3.6 * L],
+    ['Interest on Term Loan', 'Indirect Expenses', 7.8 * L, 9.2 * L], ['Interest on Cash Credit', 'Indirect Expenses', 4.9 * L, 4.1 * L], ['Bank Charges', 'Indirect Expenses', 0.9 * L, 0.8 * L],
+    ['Depreciation', 'Indirect Expenses', 32 * L, 28 * L], ['Amortisation of Software', 'Indirect Expenses', 1.2 * L, 1.2 * L],
+    ['Power & Fuel', 'Indirect Expenses', 24 * L, 21 * L], ['Rent', 'Indirect Expenses', 18 * L, 18 * L], ['Repairs - Machinery', 'Indirect Expenses', 6 * L, 5 * L], ['Insurance', 'Indirect Expenses', 3.2 * L, 2.9 * L], ['Rates & Taxes', 'Indirect Expenses', 1.5 * L, 1.2 * L],
+    ['Audit Fees', 'Indirect Expenses', 1.8 * L, 1.5 * L], ['Travelling Expenses', 'Indirect Expenses', 8 * L, 7 * L], ['Advertisement', 'Indirect Expenses', 5 * L, 4 * L], ['Provision for Doubtful Debts (Expense)', 'Indirect Expenses', 0.5 * L, 0.4 * L], ['Miscellaneous Expenses', 'Indirect Expenses', 3 * L, 2.5 * L],
+    ['Current Tax', 'Indirect Expenses', 88 * L, 70 * L], ['Deferred Tax', 'Indirect Expenses', 0.9 * L, 0.7 * L],
+    ['Profit & Loss A/c', 'Reserves & Surplus', null, null],
+  ];
+  // PY: P&L opening balance is the balancing figure
+  const sumPY = rows.reduce((s, r) => s + (r[3] || 0), 0);
+  const plRow = rows.find(r => r[0] === 'Profit & Loss A/c'); plRow[3] = -sumPY;
+  // PY profit after tax = −(sum of PY P&L ledgers)
+  const plGroups = /Sales|Purchase|Incomes|Expenses/;
+  const patPY = -rows.filter(r => plGroups.test(r[1]) || ['Opening Stock', 'Closing Stock (P&L)'].includes(r[0])).reduce((s, r) => s + (r[3] || 0), 0);
+  plRow[2] = plRow[3] - patPY;              // CY opening surplus = PY closing surplus
+  const sumCY = rows.reduce((s, r) => s + (r[2] || 0), 0);
+  rows.find(r => r[0] === 'SBI Current A/c')[2] = -sumCY;   // bank is the CY balancing figure
+  seq = 0;
+  proj = { fw: proj.fw || 'AS', noteDetail: {}, noteText: { SC: 'Authorised: 20,00,000 equity shares of ₹10 each (PY: 20,00,000).\nIssued, subscribed and fully paid up: 5,00,000 equity shares of ₹10 each (PY: 5,00,000).', LTB: 'Term loan from HDFC Bank is secured by hypothecation of plant and machinery and personal guarantee of directors. Repayable in quarterly instalments; interest at 9.25% p.a.' }, adj: [],
+    entity: { ...blankEntity(), name: 'Sample Industries Private Limited', cin: 'U25209AP2015PTC000000', sharesCY: '500000', sharesPY: '500000', fv: '10', firm: 'ABC & Associates', frn: '012345S', partner: 'CA Partner Name', mno: '234567', dir1: 'Director One (DIN: 01234567)', dir2: 'Director Two (DIN: 07654321)', place: 'Vijayawada', signDate: '2026-09-01' },
+    ledgers: rows.map(r => ({ id: ++seq, name: r[0], group: r[1], cy: round2(r[2] || 0), py: round2(r[3] || 0), ppy: 0, head: '', sub: '' })) };
+  proj.ledgers.forEach(l => { const h = autoMap(l); l.head = h; l.sub = h ? autoSub(l, h) : ''; });
+  renderAll(); switchView('bs'); toast('Sample TB loaded and auto-mapped. Try switching AS ⇄ Ind AS.');
+}
+
+/* ---------------- INIT ---------------- */
+renderAll(); switchView(proj.ledgers.length ? 'bs' : 'setup');
+</script>
+</body>
+</html>
